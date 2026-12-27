@@ -50,7 +50,7 @@ class LedgerTxn(
     var household: Household? = null,
     @Column(name = "txn_date", nullable = false)
     var txnDate: LocalDate = LocalDate.now(),
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     var description: String = "",
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "currency", nullable = false, foreignKey = ForeignKey(name = "fk_ledger_txn_currency"))

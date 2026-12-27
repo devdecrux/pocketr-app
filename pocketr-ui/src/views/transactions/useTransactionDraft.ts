@@ -5,13 +5,14 @@ import { useCurrencyStore } from '@/stores/currency'
 import { useModeStore } from '@/stores/mode'
 import type { CreateTxnRequest, LedgerTxn } from '@/types/ledger'
 import { todayIso } from '@/utils/dates'
+import { isReversedTxn } from '@/utils/txnAccounts'
 import {
   debtPaymentStrategy,
   expenseStrategy,
   incomeStrategy,
   transferStrategy,
 } from '@/views/transactions/txnStrategies'
-import { prefillFromTxn } from '@/views/transactions/txnEditMapping'
+import { keepFromOriginal, prefillFromTxn } from '@/views/transactions/txnEditMapping'
 
 export const TXN_TABS = ['expense', 'income', 'transfer', 'debt-payment'] as const
 export type TxnTab = (typeof TXN_TABS)[number]
@@ -60,6 +61,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
 
   const prefill = initial ? prefillFromTxn(initial) : null
   const isEditing = prefill !== null
+  const isReversed = initial !== undefined && isReversedTxn(initial)
   if (prefill) {
     const { tab, ...fields } = prefill
     const fieldSets = { expense, income, transfer, 'debt-payment': debtPayment }
@@ -93,7 +95,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
     return from.ownerUserId !== to.ownerUserId
   })
 
-  const strategyResult = computed<TxnStrategyResult>(() => {
+  const tabResult = computed<TxnStrategyResult>(() => {
     const ctx = { mode: modeStore.modeParam, householdId: modeStore.householdId }
 
     switch (activeTab.value) {
@@ -159,11 +161,17 @@ export function useTransactionDraft(initial?: LedgerTxn) {
     }
   })
 
+  const strategyResult = computed<TxnStrategyResult>(() => {
+    const { error, request } = tabResult.value
+    return { error, request: initial && request ? keepFromOriginal(request, initial) : request }
+  })
+
   const isValid = computed(() => strategyResult.value.error === null)
 
   return {
     activeTab,
     isEditing,
+    isReversed,
     expense,
     income,
     transfer,

@@ -12,7 +12,7 @@ import com.decrux.pocketr.api.entities.db.ledger.SplitSide
 import com.decrux.pocketr.api.entities.dtos.BalanceDto
 import com.decrux.pocketr.api.entities.dtos.CreateSplitDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
-import com.decrux.pocketr.api.entities.dtos.PagedTransactionsDto
+import com.decrux.pocketr.api.entities.dtos.PagedDto
 import com.decrux.pocketr.api.entities.dtos.SplitDto
 import com.decrux.pocketr.api.entities.dtos.TransactionDto
 import com.decrux.pocketr.api.entities.dtos.TxnCreatorDto
@@ -234,11 +234,15 @@ class ManageLedgerImpl(
         reverseCurrentBalanceProjection(txn.splits)
 
         val newSplits = buildSplits(txn, dto, currency, accountMap, categoryTagMap)
+        carryExternalRefs(txn.splits, newSplits)
         txn.txnDate = dto.txnDate
         txn.description = dto.description.trim()
         txn.currency = currency
         txn.householdId = if (isHouseholdMode) dto.householdId else null
         txn.splits.clear()
+        // Hibernate inserts before it deletes orphans, so a carried bank reference would exist twice for a moment and
+        // violate the unique index. Delete the old splits first.
+        ledgerTxnRepository.flush()
         txn.splits.addAll(newSplits)
         txn.updatedAt = Instant.now(clock)
 
@@ -246,6 +250,23 @@ class ManageLedgerImpl(
         applyCurrentBalanceProjection(savedTxn.splits)
 
         return savedTxn.toDto(userAvatarService)
+    }
+
+    /**
+     * A bank reference stays with its account: each one moves to the best free new split of that account, by side and
+     * then by amount. It is dropped when no free split is left, e.g. when the user moves the transaction off the
+     * account (the next bank sync then imports that row again).
+     */
+    private fun carryExternalRefs(
+        oldSplits: List<LedgerSplit>,
+        newSplits: List<LedgerSplit>,
+    ) {
+        oldSplits.filter { it.externalRef != null }.forEach { old ->
+            newSplits
+                .filter { it.externalRef == null && it.requireAccountId() == old.requireAccountId() }
+                .maxWithOrNull(compareBy({ it.side == old.side }, { it.amountMinor == old.amountMinor }))
+                ?.externalRef = old.externalRef
+        }
     }
 
     @Transactional
@@ -278,7 +299,7 @@ class ManageLedgerImpl(
         filter: TransactionListFilter,
         page: Int,
         size: Int,
-    ): PagedTransactionsDto {
+    ): PagedDto<TransactionDto> {
         val userId = requireNotNull(user.userId) { USER_ID_MUST_NOT_BE_NULL }
         val isHouseholdMode = filter.mode?.uppercase() == MODE_HOUSEHOLD
 
@@ -292,7 +313,7 @@ class ManageLedgerImpl(
                 }
                 val sharedAccountIds = manageHousehold.getSharedAccountIds(hhId)
                 if (sharedAccountIds.isEmpty()) {
-                    return PagedTransactionsDto(content = emptyList(), page = page, size = size, totalElements = 0, totalPages = 0)
+                    return PagedDto(content = emptyList(), page = page, size = size, totalElements = 0, totalPages = 0)
                 }
                 LedgerTxnSpecs.hasAnySharedAccount(sharedAccountIds)
             } else {
@@ -315,7 +336,7 @@ class ManageLedgerImpl(
             )
         val pageResult = ledgerTxnRepository.findAll(spec, pageable)
 
-        return PagedTransactionsDto(
+        return PagedDto(
             content = pageResult.content.map { it.toDto(userAvatarService) },
             page = pageResult.number,
             size = pageResult.size,

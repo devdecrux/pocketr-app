@@ -47,4 +47,7 @@ class LedgerSplit(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_tag_id", foreignKey = ForeignKey(name = "fk_ledger_split_category_tag"))
     var categoryTag: CategoryTag? = null,
+    /** The bank's reference when this split is the bank side of an approved or linked import. Never set by the user. */
+    @Column(name = "external_ref")
+    var externalRef: String? = null,
 )

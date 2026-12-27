@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocketr Bank Sync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: single reading column, diagram-first sections, each section answers one question */
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #17202d;
+  --muted: #5b6779;
+  --line: #d6dce5;
+  --accent: #2250c8;
+  --accent-soft: #e4ebfb;
+  --ok: #1d7a4b;
+  --ok-soft: #e2f3e9;
+  --warn: #a86400;
+  --warn-soft: #fbf0dc;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131a; --surface: #161d27; --ink: #e5eaf1; --muted: #9aa5b5; --line: #2b3543;
+    --accent: #84a3ff; --accent-soft: #1d2947; --ok: #55c68e; --ok-soft: #15301f;
+    --warn: #f0b24f; --warn-soft: #36280f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131a; --surface: #161d27; --ink: #e5eaf1; --muted: #9aa5b5; --line: #2b3543;
+  --accent: #84a3ff; --accent-soft: #1d2947; --ok: #55c68e; --ok-soft: #15301f;
+  --warn: #f0b24f; --warn-soft: #36280f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+main { max-width: 980px; margin: 0 auto; padding: 40px 20px 72px; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 2.3rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.08rem; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+section { display: grid; gap: 16px; }
+.sec-head { display: grid; gap: 6px; }
+.step-no { font-family: var(--mono); font-size: 0.8rem; color: var(--accent); font-weight: 600; letter-spacing: 0.04em; }
+.lede { font-size: 1.12rem; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 0.9rem; }
+.chip b { color: var(--accent); font-weight: 600; }
+.answer { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 8px; padding: 18px 20px; display: grid; gap: 10px; }
+.answer ul, ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 75ch; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; }
+figcaption { font-size: 0.92rem; color: var(--muted); max-width: 80ch; }
+.scroll { overflow-x: auto; }
+svg.dg { display: block; width: 100%; min-width: 720px; height: auto; color: var(--ink); font-family: var(--body); }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .box.acc { stroke: var(--accent); fill: var(--accent-soft); stroke-width: 1.6; }
+svg .box.ok { stroke: var(--ok); fill: var(--ok-soft); }
+svg .box.warn { stroke: var(--warn); fill: var(--warn-soft); stroke-width: 1.6; }
+svg .box.dim { stroke: var(--muted); stroke-dasharray: 5 4; fill: none; }
+svg .box.old { stroke: var(--muted); fill: var(--bg); }
+svg .region { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 5; }
+svg .region.acc { stroke: var(--accent); }
+svg .t { font-size: 13px; font-weight: 600; fill: currentColor; }
+svg .s { font-size: 11px; fill: var(--muted); }
+svg .m { font-family: var(--mono); }
+svg .f { font-family: var(--mono); font-size: 11px; fill: currentColor; }
+svg .lbl { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg .ln { stroke: currentColor; stroke-width: 1.3; fill: none; }
+svg .ln.dash { stroke-dasharray: 5 4; }
+svg .ln.acc { stroke: var(--accent); stroke-width: 1.8; }
+svg .life { stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 4 5; }
+svg .mk { fill: currentColor; }
+svg .mk-acc { fill: var(--accent); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.bankline { font-family: var(--mono); font-size: 0.85rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.down { color: var(--muted); font-size: 0.85rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num, th.num { text-align: right; }
+.side { font-family: var(--mono); font-size: 0.8rem; font-weight: 600; }
+.inbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.inbox-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.inbox-head .tag { font-size: 0.78rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 2px 8px; }
+.bulk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.inbox table { min-width: 860px; }
+.inbox td, .inbox th { padding: 10px 12px; vertical-align: middle; }
+.amt-in { color: var(--ok); font-weight: 600; }
+.box-check { width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 4px; display: inline-block; vertical-align: middle; }
+.box-check.on { background: var(--accent); border-color: var(--accent); }
+.field { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 0.88rem; background: var(--bg); white-space: nowrap; }
+.field.empty { color: var(--muted); border-style: dashed; }
+.why { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.match { display: inline-block; font-size: 0.8rem; background: var(--ok-soft); color: var(--ok); border-radius: 999px; padding: 2px 10px; font-weight: 600; white-space: nowrap; }
+.btns { display: flex; gap: 6px; }
+.btn { font-size: 0.82rem; border-radius: 6px; padding: 3px 10px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.note { border: 1px solid var(--line); border-left: 4px solid var(--warn); background: var(--surface); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; }
+.note ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 75ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.cols .card h3 { font-size: 1rem; }
+.cols .card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.no { color: var(--muted); }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s -1; }
+ol.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px 12px 56px; position: relative; }
+ol.steps li::before { content: counter(s); position: absolute; left: 16px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--mono); font-weight: 600; font-size: 0.85rem; display: grid; place-items: center; }
+ol.steps li span { color: var(--muted); display: block; font-size: 0.92rem; }
+dl.gloss { display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: 8px 18px; margin: 0; }
+dl.gloss dt { font-family: var(--mono); font-size: 0.88rem; font-weight: 600; }
+dl.gloss dd { margin: 0; color: var(--muted); }
+.out { color: var(--muted); font-size: 0.95rem; }
+@media (max-width: 520px) {
+  h1 { font-size: 1.8rem; }
+  dl.gloss { grid-template-columns: 1fr; gap: 2px; }
+  dl.gloss dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+
+<header class="sec-head">
+  <h1>Bank sync for Pocketr</h1>
+  <p class="lede">Each family member sets up their own bank data provider in Settings (Enable Banking today) and connects their own banks through it. Every night at 06:00, Pocketr pulls the previous day's booked transactions, and with <b>Sync now</b> those of any days they choose, into a personal <b>Inbox</b>. There they pick the account and category and post each one to the ledger. Transactions are already editable (step 0 has shipped), so a posted import can be corrected later.</p>
+  <div class="chips" aria-label="Decisions made">
+    <span class="chip"><b>Step 0:</b> edit transactions (done)</span>
+    <span class="chip">Banking delegated to a provider: <b>Enable Banking</b> first</span>
+    <span class="chip">Each person sets up their own provider app</span>
+    <span class="chip">Each person sees only their own banks</span>
+    <span class="chip">Always on, no feature flag</span>
+    <span class="chip">1 bank account = 1 Pocketr account</span>
+    <span class="chip">Manual Inbox, AI later</span>
+    <span class="chip"><b>Booked</b> transactions only</span>
+    <span class="chip">06:00 daily + <b>Sync now</b></span>
+    <span class="chip">5 small tables · <code>V1__init.sql</code></span>
+    <span class="chip"><b>Status:</b> steps 1–3 implemented on <code>feat/bank-sync</code>, not merged, not yet tested against the Enable Banking sandbox</span>
+  </div>
+</header>
+
+<div class="answer">
+  <h3>Guessing categories: manual first, AI later. Agreed.</h3>
+  <ul>
+    <li>No guessing logic in this round. You choose the counter-account and the category for each row. Bulk select makes this quick when ten coffee payments arrive at once.</li>
+    <li>The only automatic hint is <b>duplicate detection</b>. When you already typed a transaction by hand, the Inbox offers to link it instead of creating a second one. It is one database query, not a guess.</li>
+    <li>Later, an AI agent fills the same two fields you fill today. Once it is reliable, the Inbox can post automatically, and anything it gets wrong you fix with the new <b>Edit</b>.</li>
+  </ul>
+</div>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">00 · PRE-STEP · DONE</span>
+    <h2>Editing a transaction, built like delete</h2>
+    <p>Delete today locks the accounts, reverses the balance effect of the splits, then removes the transaction. Edit does the same reversal, then applies the new splits exactly as create does, all in one database transaction. The transaction keeps its id, so a bank import stays linked after you edit it.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 920 180" role="img" aria-label="Edit runs in one database transaction with accounts locked in id order: check the old side with delete rules and the new side with create rules, reverse the old balances, replace the splits while keeping the id, and apply the new balances.">
+      <defs>
+        <marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="e1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="region acc" x="150" y="16" width="620" height="146" rx="12"/>
+      <text class="s" x="166" y="38">one database transaction · old + new accounts locked in id order</text>
+
+      <rect class="box" x="10" y="64" width="120" height="64" rx="8"/>
+      <text class="t" x="70" y="92" text-anchor="middle">Edit request</text>
+      <text class="s m" x="70" y="110" text-anchor="middle">PATCH …/{id}</text>
+
+      <rect class="box" x="170" y="64" width="135" height="64" rx="8"/>
+      <text class="t" x="237" y="86" text-anchor="middle">Check</text>
+      <text class="s" x="237" y="103" text-anchor="middle">old: delete rules</text>
+      <text class="s" x="237" y="118" text-anchor="middle">new: create rules</text>
+
+      <rect class="box" x="325" y="64" width="135" height="64" rx="8"/>
+      <text class="t" x="392" y="92" text-anchor="middle">Reverse old</text>
+      <text class="s" x="392" y="110" text-anchor="middle">balances, as delete</text>
+
+      <rect class="box" x="480" y="64" width="135" height="64" rx="8"/>
+      <text class="t" x="547" y="92" text-anchor="middle">Replace splits</text>
+      <text class="s" x="547" y="110" text-anchor="middle">same id, same author</text>
+
+      <rect class="box" x="635" y="64" width="120" height="64" rx="8"/>
+      <text class="t" x="695" y="92" text-anchor="middle">Apply new</text>
+      <text class="s" x="695" y="110" text-anchor="middle">balances, as create</text>
+
+      <rect class="box acc" x="790" y="64" width="120" height="64" rx="8"/>
+      <text class="t" x="850" y="92" text-anchor="middle">Updated</text>
+      <text class="s" x="850" y="110" text-anchor="middle">bank link kept</text>
+
+      <path class="ln" d="M130,96 H168" marker-end="url(#e1)"/>
+      <path class="ln" d="M305,96 H323" marker-end="url(#e1)"/>
+      <path class="ln" d="M460,96 H478" marker-end="url(#e1)"/>
+      <path class="ln" d="M615,96 H633" marker-end="url(#e1)"/>
+      <path class="ln acc" d="M755,96 H788" marker-end="url(#e1b)"/>
+    </svg>
+    </div>
+    <figcaption>If any check fails, nothing changes: balances can't drift. Old accounts must pass the delete rules (yours or shared with your household, not archived). New accounts must pass the create rules (balanced debits and credits, active accounts, your own categories). The transaction row is locked first, and delete uses the same lock, which also closes a small race where two deletes could reverse a balance twice.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card">
+      <h3>Backend</h3>
+      <ul class="plain">
+        <li><code>PATCH /api/v1/ledger/transactions/{id}</code>, with the same body as create</li>
+        <li><code>ManageLedger.updateTransaction</code> reuses the existing validators, account loading and balance helpers</li>
+        <li>The split-building code moves out of <code>buildTransaction</code> so create and edit share it</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Frontend</h3>
+      <ul class="plain">
+        <li>An <b>Edit</b> action next to Delete in the transaction list and details</li>
+        <li>The existing <code>TransactionForm</code> takes a starting value and opens on the transaction's own tab</li>
+        <li>Opening balances keep their own flow and are not editable here</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">01 · THE BIG PICTURE</span>
+    <h2>Where the data flows</h2>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 920 320" role="img" aria-label="Your bank gives consent to Enable Banking. Pocketr talks to Enable Banking through a provider seam, syncs booked transactions into your Inbox, and you decide what gets posted to the ledger.">
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="region" x="390" y="16" width="516" height="292" rx="12"/>
+      <text class="t" x="406" y="40">Pocketr</text>
+
+      <rect class="box" x="20" y="110" width="120" height="64" rx="8"/>
+      <text class="t" x="80" y="138" text-anchor="middle">Your bank</text>
+      <text class="s" x="80" y="157" text-anchor="middle">DSK, Revolut…</text>
+
+      <rect class="box" x="200" y="110" width="140" height="64" rx="8"/>
+      <text class="t" x="270" y="138" text-anchor="middle">Enable Banking</text>
+      <text class="s" x="270" y="157" text-anchor="middle">login, consent, data</text>
+
+      <rect class="box" x="410" y="110" width="130" height="64" rx="8"/>
+      <text class="t" x="475" y="138" text-anchor="middle">Provider seam</text>
+      <text class="s m" x="475" y="157" text-anchor="middle">BankDataProvider</text>
+
+      <rect class="box" x="590" y="110" width="120" height="64" rx="8"/>
+      <text class="t" x="650" y="138" text-anchor="middle">Sync</text>
+      <text class="s" x="650" y="157" text-anchor="middle">skips duplicates</text>
+
+      <rect class="box acc" x="770" y="110" width="120" height="64" rx="8"/>
+      <text class="t" x="830" y="138" text-anchor="middle">Your Inbox</text>
+      <text class="s" x="830" y="157" text-anchor="middle">waits for you</text>
+
+      <rect class="box" x="770" y="232" width="120" height="60" rx="8"/>
+      <text class="t" x="830" y="258" text-anchor="middle">Ledger</text>
+      <text class="s" x="830" y="276" text-anchor="middle">double-entry</text>
+
+      <rect class="box" x="590" y="232" width="120" height="60" rx="8"/>
+      <text class="t" x="650" y="258" text-anchor="middle">You</text>
+      <text class="s" x="650" y="276" text-anchor="middle">account + category</text>
+
+      <rect class="box" x="560" y="46" width="86" height="26" rx="13"/>
+      <text class="s" x="603" y="63" text-anchor="middle">06:00 daily</text>
+      <rect class="box" x="654" y="46" width="86" height="26" rx="13"/>
+      <text class="s" x="697" y="63" text-anchor="middle">Sync now</text>
+
+      <rect class="box dim" x="200" y="224" width="140" height="30" rx="6"/>
+      <text class="s" x="270" y="244" text-anchor="middle">Asia provider</text>
+      <rect class="box dim" x="200" y="266" width="140" height="30" rx="6"/>
+      <text class="s" x="270" y="286" text-anchor="middle">USA provider</text>
+      <text class="s" x="270" y="216" text-anchor="middle">later</text>
+
+      <path class="ln" d="M142,142 H198" marker-start="url(#a1)" marker-end="url(#a1)"/>
+      <text class="lbl" x="170" y="132" text-anchor="middle">consent</text>
+      <path class="ln" d="M340,142 H408" marker-end="url(#a1)"/>
+      <text class="lbl" x="374" y="132" text-anchor="middle">signed JWT</text>
+      <path class="ln" d="M540,142 H588" marker-end="url(#a1)"/>
+      <text class="lbl" x="565" y="132" text-anchor="middle">booked</text>
+      <path class="ln acc" d="M710,142 H768" marker-end="url(#a1b)"/>
+      <text class="lbl" x="740" y="132" text-anchor="middle">new rows</text>
+      <path class="ln acc" d="M830,174 V230" marker-end="url(#a1b)"/>
+      <text class="lbl" x="840" y="206">post</text>
+      <path class="ln" d="M712,240 L790,178" marker-end="url(#a1)"/>
+      <text class="lbl" x="756" y="226">review</text>
+      <path class="ln" d="M603,72 L628,108" marker-end="url(#a1)"/>
+      <path class="ln" d="M697,72 L672,108" marker-end="url(#a1)"/>
+      <path class="ln dash" d="M340,239 L430,176" marker-end="url(#a1)"/>
+      <path class="ln dash" d="M340,281 L444,176" marker-end="url(#a1)"/>
+    </svg>
+    </div>
+    <figcaption>Enable Banking handles the hard parts: the bank login, the consent and the bank API differences. Pocketr keeps only what it needs to post a transaction and to show you the payments it could not import. Each user sets up their own provider app in Settings, so the seam works with that user's own settings. The provider seam is a single interface (<code>BankDataProvider</code>), so an Asia or USA provider can be added later with one new implementation and one new setup dialog, without touching Sync, the Inbox or the ledger.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">02 · CONNECTING A BANK</span>
+    <h2>One-time setup per bank</h2>
+    <p>You log in on your bank's own page. Pocketr never sees your banking password. The bank grants read access, usually for 180 days.</p>
+  </div>
+  <div class="card">
+    <h3>First, set up your provider</h3>
+    <p>In Settings, the <b>Bank sync</b> card lists the providers Pocketr supports. <b>Set up</b> opens that provider's dialog. For Enable Banking you enter the application id of your own Enable Banking app, upload its private key (<code>.pem</code>, PKCS#8) and check the redirect URL, which is prefilled with your Pocketr address plus <code>/banking/callback</code>. The key is stored on the server and is never shown back. Only then can you press <b>Connect a bank</b>.</p>
+    <p>Changing the setup never deletes your connections. If Enable Banking no longer accepts one after a new application id or key, it shows <b>Reconnect</b>. Removing the provider deletes its connections, while your imports, sync log and ledger transactions stay. The dialog asks you to confirm that first.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 920 460" role="img" aria-label="Sequence: you pick a bank, Pocketr asks Enable Banking for a login link, you approve access at your bank, the bank sends you back with a code, and Pocketr exchanges the code for a session and your account list.">
+      <defs>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a2b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box" x="30" y="16" width="160" height="40" rx="8"/>
+      <text class="t" x="110" y="41" text-anchor="middle">You (browser)</text>
+      <rect class="box acc" x="270" y="16" width="160" height="40" rx="8"/>
+      <text class="t" x="350" y="41" text-anchor="middle">Pocketr</text>
+      <rect class="box" x="510" y="16" width="160" height="40" rx="8"/>
+      <text class="t" x="590" y="41" text-anchor="middle">Enable Banking</text>
+      <rect class="box" x="740" y="16" width="160" height="40" rx="8"/>
+      <text class="t" x="820" y="41" text-anchor="middle">Your bank</text>
+      <line class="life" x1="110" y1="56" x2="110" y2="450"/>
+      <line class="life" x1="350" y1="56" x2="350" y2="450"/>
+      <line class="life" x1="590" y1="56" x2="590" y2="450"/>
+      <line class="life" x1="820" y1="56" x2="820" y2="450"/>
+
+      <path class="ln" d="M112,96 H346" marker-end="url(#a2)"/>
+      <text class="lbl" x="230" y="88" text-anchor="middle">1. pick your bank</text>
+      <path class="ln" d="M352,138 H586" marker-end="url(#a2)"/>
+      <text class="lbl m" x="470" y="130" text-anchor="middle">2. POST /auth + state</text>
+      <path class="ln dash" d="M588,180 H354" marker-end="url(#a2)"/>
+      <text class="lbl" x="470" y="172" text-anchor="middle">3. bank login link</text>
+      <path class="ln dash" d="M348,222 H114" marker-end="url(#a2)"/>
+      <text class="lbl" x="230" y="214" text-anchor="middle">4. open the link</text>
+      <path class="ln acc" d="M112,264 H816" marker-end="url(#a2b)"/>
+      <text class="lbl" x="465" y="256" text-anchor="middle">5. log in at your bank and approve read access</text>
+      <path class="ln dash" d="M818,306 H114" marker-end="url(#a2)"/>
+      <text class="lbl m" x="465" y="298" text-anchor="middle">6. back to /banking/callback?code=…&amp;state=…</text>
+      <path class="ln" d="M112,348 H346" marker-end="url(#a2)"/>
+      <text class="lbl" x="230" y="340" text-anchor="middle">7. code + state</text>
+      <path class="ln" d="M352,390 H586" marker-end="url(#a2)"/>
+      <text class="lbl m" x="470" y="382" text-anchor="middle">8. POST /sessions</text>
+      <path class="ln dash" d="M588,432 H354" marker-end="url(#a2)"/>
+      <text class="lbl" x="470" y="424" text-anchor="middle">9. session + your accounts</text>
+    </svg>
+    </div>
+    <figcaption>The <code>state</code> lives in your Pocketr login session. It must match in step 7 and works only once. After step 9, each bank account gets its own Pocketr counterpart: a new asset account (the default), an existing unlinked asset or credit-card (liability) account in the same currency, or <b>Don't import</b> to skip that bank account. Pairing imports nothing: the first transactions arrive with the next nightly sync, or when you press <b>Sync now</b>. When the consent expires, <b>Reconnect</b> repeats steps 1–9. Your account choices are kept. You can also skip the choice after step 9, and add or remove accounts any time later with <b>Accounts</b> in Settings, without signing in at the bank again.</figcaption>
+  </figure>
+  <div class="card">
+    <h3>The bank picker</h3>
+    <p>Pocketr shows a simple country and bank dropdown, filled from the provider's bank list. Enable Banking needs the chosen bank in its <code>POST /auth</code> call and has no hosted picker. It does offer a picker script, but that would run third-party code inside your logged-in Pocketr page, so it is not used. A plain dropdown avoids that, and it needs no new dependency. The dialog asks for the provider first only when you have set up more than one.</p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">03 · YOUR FAMILY</span>
+    <h2>Everyone connects their own banks, with their own provider app</h2>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 920 270" role="img" aria-label="You and your wife each have your own bank connections, Pocketr accounts and Inbox, visible only to each owner. Either of you can optionally share an account into the household, as today.">
+      <defs>
+        <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="region acc" x="20" y="16" width="430" height="150" rx="12"/>
+      <text class="t" x="36" y="40">You</text>
+      <text class="s" x="434" y="40" text-anchor="end">only you see this</text>
+      <rect class="box" x="35" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="95" y="92" text-anchor="middle">Connection</text>
+      <text class="s" x="95" y="110" text-anchor="middle">your DSK login</text>
+      <rect class="box" x="175" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="235" y="92" text-anchor="middle">Your accounts</text>
+      <text class="s" x="235" y="110" text-anchor="middle">DSK Current</text>
+      <rect class="box acc" x="315" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="375" y="92" text-anchor="middle">Your Inbox</text>
+      <text class="s" x="375" y="110" text-anchor="middle">your imports</text>
+      <path class="ln" d="M155,99 H173" marker-end="url(#f1)"/>
+      <path class="ln" d="M295,99 H313" marker-end="url(#f1)"/>
+
+      <rect class="region acc" x="470" y="16" width="430" height="150" rx="12"/>
+      <text class="t" x="486" y="40">Your wife</text>
+      <text class="s" x="884" y="40" text-anchor="end">only she sees this</text>
+      <rect class="box" x="485" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="545" y="92" text-anchor="middle">Connection</text>
+      <text class="s" x="545" y="110" text-anchor="middle">her Revolut login</text>
+      <rect class="box" x="625" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="685" y="92" text-anchor="middle">Her accounts</text>
+      <text class="s" x="685" y="110" text-anchor="middle">Revolut EUR</text>
+      <rect class="box acc" x="765" y="64" width="120" height="70" rx="8"/>
+      <text class="t" x="825" y="92" text-anchor="middle">Her Inbox</text>
+      <text class="s" x="825" y="110" text-anchor="middle">her imports</text>
+      <path class="ln" d="M605,99 H623" marker-end="url(#f1)"/>
+      <path class="ln" d="M745,99 H763" marker-end="url(#f1)"/>
+
+      <rect class="box old" x="330" y="206" width="260" height="48" rx="8"/>
+      <text class="t" x="460" y="226" text-anchor="middle">Household</text>
+      <text class="s" x="460" y="243" text-anchor="middle">optional, works as it does today</text>
+      <path class="ln dash" d="M235,134 L380,204" marker-end="url(#f1)"/>
+      <text class="lbl" x="300" y="182" text-anchor="middle">share if you want</text>
+      <path class="ln dash" d="M685,134 L540,204" marker-end="url(#f1)"/>
+      <text class="lbl" x="620" y="182" text-anchor="middle">share if she wants</text>
+    </svg>
+    </div>
+    <figcaption>Every connection, bank account link and import belongs to the person who created it. Provider settings are per user too: nobody else can see or use yours. Another user's ids look like "not found", the same rule your accounts and categories already follow. Sharing a synced account into the household is optional and uses the existing feature.</figcaption>
+  </figure>
+  <div class="note">
+    <h3>Three things to know about the free personal mode</h3>
+    <ul>
+      <li><b>Every account must be linked once in the Control Panel of the Enable Banking app it is used with.</b> That is how the free mode works: accounts not linked there come back empty. Each family member registers their own Enable Banking app and links their own accounts in it, which involves a login on the bank's page. Nobody else sees that password. They then enter their application id and key in their own Pocketr Settings.</li>
+      <li><b>Own accounts fit the free mode.</b> Enable Banking describes it as "individual non-commercial use" of "own accounts". With one app per person, each person links only their own accounts. Read their terms or ask their support before you link anyone else's accounts.</li>
+      <li><b>The server operator is a special case.</b> Pocketr keeps users apart inside the app. Whoever runs the server, though, holds the database, including every user's stored application id and private key, which the 06:00 sync needs to run unattended. The key is stored as plain text, with the same protection as the rest of the database. In principle that person can read what the server can read. The same is already true for manually entered transactions today.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">04 · SYNCING</span>
+    <h2>What happens at 06:00 and on Sync now</h2>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 960 204" role="img" aria-label="Two triggers, the 06:00 schedule and the Sync now button, run the same pipeline per linked account: fetch booked transactions of the previous day (schedule) or of the days you choose (Sync now), skip the ones already known, add new rows to the Inbox, and write payments that cannot be imported to the Sync log.">
+      <defs>
+        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box" x="20" y="24" width="160" height="52" rx="8"/>
+      <text class="t" x="100" y="46" text-anchor="middle">06:00 every day</text>
+      <text class="s" x="100" y="64" text-anchor="middle">everyone's accounts</text>
+      <rect class="box" x="20" y="114" width="160" height="52" rx="8"/>
+      <text class="t" x="100" y="136" text-anchor="middle">Sync now</text>
+      <text class="s" x="100" y="154" text-anchor="middle">your accounts only</text>
+
+      <rect class="box" x="250" y="69" width="160" height="52" rx="8"/>
+      <text class="t" x="330" y="91" text-anchor="middle">Each linked account</text>
+      <text class="s" x="330" y="109" text-anchor="middle">skip expired consent</text>
+
+      <rect class="box" x="470" y="69" width="170" height="52" rx="8"/>
+      <text class="t" x="555" y="91" text-anchor="middle">Fetch booked txns</text>
+      <text class="s" x="555" y="109" text-anchor="middle">yesterday, or your days</text>
+
+      <rect class="box" x="700" y="69" width="110" height="52" rx="8"/>
+      <text class="t" x="755" y="91" text-anchor="middle">Skip known</text>
+      <text class="s m" x="755" y="109" text-anchor="middle">entry_reference</text>
+
+      <rect class="box acc" x="850" y="69" width="96" height="52" rx="8"/>
+      <text class="t" x="898" y="91" text-anchor="middle">Inbox</text>
+      <text class="s" x="898" y="109" text-anchor="middle">new rows</text>
+
+      <rect class="box warn" x="700" y="148" width="110" height="48" rx="8"/>
+      <text class="t" x="755" y="169" text-anchor="middle">Sync log</text>
+      <text class="s" x="755" y="186" text-anchor="middle">with the reason</text>
+
+      <path class="ln" d="M180,50 L248,88" marker-end="url(#a3)"/>
+      <path class="ln" d="M180,140 L248,102" marker-end="url(#a3)"/>
+      <path class="ln" d="M410,95 H468" marker-end="url(#a3)"/>
+      <text class="lbl" x="439" y="87" text-anchor="middle">pages</text>
+      <path class="ln" d="M640,95 H698" marker-end="url(#a3)"/>
+      <path class="ln acc" d="M810,95 H848" marker-end="url(#a3b)"/>
+      <path class="ln" d="M755,121 V146" marker-end="url(#a3)"/>
+      <text class="lbl" x="745" y="138" text-anchor="end">not importable</text>
+    </svg>
+    </div>
+    <figcaption>The nightly sync fetches exactly the previous calendar day. It does not look further back, so a day whose sync failed, or a transaction the bank adds later with an earlier date, needs a <b>Sync now</b>. Sync now asks for a From and a To date, both included and both prefilled with yesterday. When the bank refuses a range that reaches too far back, Pocketr fetches the last 89 days of it instead. Re-running a sync is harmless: a row whose (account, <code>entry_reference</code>) is already a draft or already on a ledger split of that account is skipped. The description is the bank's payment text (remittance information). The creditor and debtor names are not used for it, because banks fill them inconsistently. They appear only in the Sync log. Each connection syncs with its owner's own provider settings and is skipped when they are gone. The schedule comes from <code>pocketr.banking.sync.cron</code> and <code>sync.zone</code> in <code>application.yaml</code>.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card">
+      <h3>The 4-a-day bank limit</h3>
+      <p>Under PSD2, many banks allow only 4 background reads per day per account, and the 06:00 run uses 1. <b>Sync now</b> tells the bank you are present (PSU headers), so it doesn't count toward that limit. The address sent is the one the server sees for your request.</p>
+    </div>
+    <div class="card">
+      <h3>When something fails</h3>
+      <p>Each account syncs on its own, so one failing bank doesn't stop the others. When the bank reports that the consent has ended (expired, revoked or closed), Pocketr marks the connection as expired and shows <b>Reconnect</b>. Other errors are logged. <b>Sync now</b> also names the banks that failed and refreshes the page either way. The next nightly run fetches only its own day, so use <b>Sync now</b> for the missed one.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>When a payment can't be imported</h3>
+    <p>Pocketr lists it on the <b>Sync log</b> page, with the date, bank, account, description, other party, amount and reason, so you can recognise it. The reason is one of four: the bank sent no reference (<code>entry_reference</code>), the currency differs from your Pocketr account, the amount has more decimals than the currency allows, or the date, amount, currency or direction is missing. Pending payments and payments of 0.00 are not listed.</p>
+    <p>Open the page with <b>Sync log</b> on the Bank sync card in Settings. <b>Sync now</b> also tells you how many payments were not imported and links to it. After a nightly sync, you see new entries only when you open the page. The log is a record of what happened: every sync adds an entry for each payment it could not import, so syncing the same day again lists the payment again. You can <b>Delete</b> any entry.</p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">05 · THE INBOX</span>
+    <h2>Where you decide</h2>
+    <p>Nothing is guessed. Select one row or many, pick the counter-account and an optional category, and post.</p>
+  </div>
+  <div class="inbox" role="region" aria-label="Inbox example">
+    <div class="inbox-head">
+      <h3>Inbox · DSK Current (EUR)</h3>
+      <span class="tag">Example data</span>
+    </div>
+    <div class="bulk">
+      <b>2 selected</b>
+      <span class="field">Groceries</span>
+      <span class="field"><span class="dot" style="background:#2e9e5b"></span>Food</span>
+      <span class="btn primary">Approve 2</span>
+      <span class="btn">Reject</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th></th><th>Date</th><th>Description</th><th class="num">Amount</th><th>Counter-account</th><th>Category</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="box-check on"></span></td>
+          <td>12 Nov</td>
+          <td>LIDL BULGARIA</td>
+          <td class="num">−42.50</td>
+          <td><span class="field">Groceries</span></td>
+          <td><span class="field"><span class="dot" style="background:#2e9e5b"></span>Food</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><span class="box-check on"></span></td>
+          <td>12 Nov</td>
+          <td>BILLA SOFIA</td>
+          <td class="num">−18.90</td>
+          <td><span class="field">Groceries</span></td>
+          <td><span class="field"><span class="dot" style="background:#2e9e5b"></span>Food</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><span class="box-check"></span></td>
+          <td>11 Nov</td>
+          <td>SHELL SOFIA 12</td>
+          <td class="num">−61.20</td>
+          <td><span class="field empty">Pick account</span></td>
+          <td><span class="field empty">Pick category</span></td>
+          <td><div class="btns"><span class="btn primary">Approve</span><span class="btn">Reject</span></div></td>
+        </tr>
+        <tr>
+          <td><span class="box-check"></span></td>
+          <td>10 Nov</td>
+          <td>ACME LTD salary November</td>
+          <td class="num amt-in">+2,400.00</td>
+          <td colspan="2"><span class="match">Did you already enter this on 10 Nov? · Link</span></td>
+          <td><div class="btns"><span class="btn">Reject</span></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 760 300" role="img" aria-label="An imported row waits in the Inbox as a draft. Approve creates a ledger entry, Link attaches it to your existing manual entry, Reject deletes the draft. Every outcome removes the draft. A rejected row, or one whose ledger entry you deleted, comes back as a draft on a later sync that covers its day.">
+      <defs>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box warn" x="40" y="122" width="140" height="56" rx="8"/>
+      <text class="t" x="110" y="146" text-anchor="middle">Draft</text>
+      <text class="s" x="110" y="164" text-anchor="middle">waiting for you</text>
+      <rect class="box ok" x="440" y="40" width="180" height="52" rx="8"/>
+      <text class="t" x="530" y="62" text-anchor="middle">Approved</text>
+      <text class="s" x="530" y="80" text-anchor="middle">new ledger entry, editable</text>
+      <rect class="box ok" x="440" y="124" width="180" height="52" rx="8"/>
+      <text class="t" x="530" y="146" text-anchor="middle">Linked</text>
+      <text class="s" x="530" y="164" text-anchor="middle">your existing entry</text>
+      <rect class="box old" x="440" y="208" width="180" height="52" rx="8"/>
+      <text class="t" x="530" y="230" text-anchor="middle">Rejected</text>
+      <text class="s" x="530" y="248" text-anchor="middle">draft deleted</text>
+
+      <path class="ln" d="M180,144 L438,68" marker-end="url(#a4)"/>
+      <text class="lbl" x="300" y="104" text-anchor="middle">Approve</text>
+      <path class="ln" d="M180,150 H438" marker-end="url(#a4)"/>
+      <text class="lbl" x="310" y="144" text-anchor="middle">Link</text>
+      <path class="ln" d="M180,156 L438,232" marker-end="url(#a4)"/>
+      <text class="lbl" x="300" y="202" text-anchor="middle">Reject</text>
+      <path class="ln dash" d="M440,250 C 300,292 140,272 112,182" marker-end="url(#a4)"/>
+      <text class="lbl" x="270" y="286" text-anchor="middle">later sync of that day</text>
+      <path class="ln dash" d="M440,52 C 300,10 140,36 112,118" marker-end="url(#a4)"/>
+      <text class="lbl" x="270" y="24" text-anchor="middle">you delete the ledger entry, then sync that day again</text>
+    </svg>
+    </div>
+    <figcaption>The Inbox table holds drafts only. Approve and Link write the bank's reference (<code>external_ref</code>) onto the ledger split of your bank account and delete the draft. Reject deletes the draft. The sync skips a bank row that is already a draft or already on a ledger split of that account, so a rejected row, or one whose ledger entry you deleted or moved to another account, comes back on a later sync that covers its day. Editing an entry keeps the reference as long as the bank account stays on it. A transfer between two of your connected accounts is approved from one side and linked from the other, and each side's split keeps its own bank's reference. The match suggestion needs the same account, side and amount within 3 days, and never offers an opening-balance entry or one already linked on that account.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">06 · INTO THE LEDGER</span>
+    <h2>How one bank line becomes a double entry</h2>
+    <p>Money out debits the counter-account and credits your bank account. Money in does the reverse. The category goes on the counter-account side. Posting goes through the existing create service, so every current rule and balance update applies unchanged. The counter-account may be in another currency than your bank account, and the ledger converts.</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="bankline">12 Nov · LIDL BULGARIA · −42.50 EUR</div>
+      <div class="down">↓ posted as</div>
+      <table>
+        <thead><tr><th>Side</th><th>Account</th><th class="num">EUR</th><th>Category</th></tr></thead>
+        <tbody>
+          <tr><td class="side">DEBIT</td><td>Groceries <span class="why">Expense</span></td><td class="num">42.50</td><td>Food</td></tr>
+          <tr><td class="side">CREDIT</td><td>DSK Current <span class="why">Asset</span></td><td class="num">42.50</td><td>–</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="bankline">08 Nov · TAX REFUND NRA · +120.00 EUR</div>
+      <div class="down">↓ posted as</div>
+      <table>
+        <thead><tr><th>Side</th><th>Account</th><th class="num">EUR</th><th>Category</th></tr></thead>
+        <tbody>
+          <tr><td class="side">DEBIT</td><td>DSK Current <span class="why">Asset</span></td><td class="num">120.00</td><td>–</td></tr>
+          <tr><td class="side">CREDIT</td><td>Other income <span class="why">Income</span></td><td class="num">120.00</td><td>–</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">07 · WHAT GETS STORED</span>
+    <h2>Five small tables, 27 columns, plus one ledger column</h2>
+    <p>Only what's needed to post a transaction, to sync again tomorrow and to show payments that could not be imported, plus each person's provider settings. Anything else can be added when a feature needs it.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dg" viewBox="0 0 900 530" role="img" aria-label="bank_connection has 7 columns, bank_account 4, bank_imported_txn 6, bank_provider_credentials 3 and bank_txn_sync_log 7. A user owns connections, sync log entries and one settings row per provider, a connection has bank accounts, each bank account is the one-to-one counterpart of a Pocketr account, drafts belong to a Pocketr account, and a posted or linked draft becomes the external_ref of a ledger split.">
+      <defs>
+        <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box acc" x="30" y="20" width="230" height="190" rx="8"/>
+      <text class="t m" x="46" y="44">bank_connection</text>
+      <text class="f" x="46" y="70">id</text>
+      <text class="f" x="46" y="87">owner_user_id</text>
+      <text class="f" x="46" y="104">provider</text>
+      <text class="f" x="46" y="121">bank_name</text>
+      <text class="f" x="46" y="138">bank_country</text>
+      <text class="f" x="46" y="155">session_id</text>
+      <text class="f" x="46" y="172">valid_until</text>
+
+      <rect class="box acc" x="335" y="20" width="230" height="190" rx="8"/>
+      <text class="t m" x="351" y="44">bank_account</text>
+      <text class="f" x="351" y="70">id</text>
+      <text class="f" x="351" y="87">connection_id</text>
+      <text class="f" x="351" y="104">account_id  (unique)</text>
+      <text class="f" x="351" y="121">provider_account_uid</text>
+      <text class="f" x="351" y="138">provider_account_key</text>
+
+      <rect class="box acc" x="640" y="20" width="230" height="190" rx="8"/>
+      <text class="t m" x="656" y="44">bank_imported_txn  (drafts)</text>
+      <text class="f" x="656" y="70">id</text>
+      <text class="f" x="656" y="87">account_id</text>
+      <text class="f" x="656" y="104">external_ref</text>
+      <text class="f" x="656" y="121">booking_date</text>
+      <text class="f" x="656" y="138">amount_minor  (− = out)</text>
+      <text class="f" x="656" y="155">description</text>
+
+      <rect class="box old" x="30" y="262" width="230" height="50" rx="8"/>
+      <text class="t" x="145" y="292" text-anchor="middle">User</text>
+      <rect class="box old" x="335" y="262" width="230" height="50" rx="8"/>
+      <text class="t" x="450" y="292" text-anchor="middle">Account</text>
+      <rect class="box old" x="640" y="262" width="230" height="50" rx="8"/>
+      <text class="t" x="755" y="284" text-anchor="middle">LedgerSplit</text>
+      <text class="s" x="755" y="302" text-anchor="middle">+ external_ref</text>
+
+      <path class="ln" d="M260,80 H333" marker-end="url(#a6)"/>
+      <text class="lbl" x="297" y="72" text-anchor="middle">accounts</text>
+      <path class="ln" d="M145,262 V212" marker-end="url(#a6)"/>
+      <text class="lbl" x="155" y="242">owns</text>
+      <path class="ln" d="M450,212 V260" marker-end="url(#a6)"/>
+      <text class="lbl" x="460" y="242">1 : 1 counterpart</text>
+      <path class="ln" d="M680,212 L560,260" marker-end="url(#a6)"/>
+      <text class="lbl" x="612" y="230" text-anchor="end">belongs to</text>
+      <path class="ln" d="M820,212 V260" marker-end="url(#a6)"/>
+      <text class="lbl" x="812" y="242" text-anchor="end">approve / link moves ref to</text>
+
+      <rect class="box acc" x="30" y="362" width="230" height="100" rx="8"/>
+      <text class="t m" x="46" y="386">bank_provider_credentials</text>
+      <text class="f" x="46" y="412">owner_user_id  (key)</text>
+      <text class="f" x="46" y="429">provider  (key)</text>
+      <text class="f" x="46" y="446">settings  (JSON text)</text>
+      <path class="ln" d="M145,362 V314" marker-end="url(#a6)"/>
+      <text class="lbl" x="155" y="342">one row per user and provider</text>
+      <text class="s" x="290" y="394">Enable Banking: application id, private key, redirect URL.</text>
+      <text class="s" x="290" y="412">Stored as plain text, like the rest of the database.</text>
+      <text class="s" x="290" y="430">Never returned to the browser and never logged.</text>
+      <text class="s" x="290" y="448">provider names the same provider as bank_connection.provider.</text>
+
+      <rect class="box acc" x="670" y="344" width="200" height="170" rx="8"/>
+      <text class="t m" x="686" y="368">bank_txn_sync_log</text>
+      <text class="f" x="686" y="394">id</text>
+      <text class="f" x="686" y="411">owner_user_id</text>
+      <text class="f" x="686" y="428">type</text>
+      <text class="f" x="686" y="445">reason</text>
+      <text class="f" x="686" y="462">bank_name</text>
+      <text class="f" x="686" y="479">data  (JSON)</text>
+      <text class="f" x="686" y="496">created_at</text>
+      <path class="ln" d="M770,344 V328 H230 V314" marker-end="url(#a6)"/>
+      <text class="lbl" x="602" y="322" text-anchor="middle">belongs to</text>
+    </svg>
+    </div>
+    <figcaption>Imports hang off the Pocketr account, not the bank link, so a reconnect never duplicates anything. Skipped bank accounts ("Don't import") get no <code>bank_account</code> row. <code>provider_account_uid</code> changes with every bank session; <code>provider_account_key</code> stays the same, so a reconnect recognises each bank account. The duplicate check is (<code>account_id</code>, <code>external_ref</code>): unique among drafts, and looked up on the ledger splits of that account. A connection counts as expired once <code>valid_until</code> has passed. When the bank ends it early, Pocketr moves <code>valid_until</code> to now, so no status column is needed. The sync log has no link to the connection, so it survives a disconnect. Its <code>data</code> holds only what differs between kinds of entries, so a new kind needs no new column.</figcaption>
+  </figure>
+  <div class="cols">
+    <div class="card">
+      <h3>Kept in Pocketr</h3>
+      <ul>
+        <li>Date, signed amount, one description line</li>
+        <li>The bank's transaction reference, for duplicates</li>
+        <li>For a payment that could not be imported: the reason, bank and account name, dates, amount, currency, description and the other party's name, but no IBANs, until you delete the entry</li>
+        <li>The provider session id and its expiry</li>
+        <li>Your provider settings: for Enable Banking the application id, the private key and the redirect URL</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Left with Enable Banking and your bank</h3>
+      <ul class="no">
+        <li>Bank passwords and logins (never reach Pocketr)</li>
+        <li>IBANs and the other party's account numbers</li>
+        <li>Bank balances, raw bank data, merchant codes</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">08 · SAFETY</span>
+    <h2>Security in plain words</h2>
+  </div>
+  <ul class="plain">
+    <li>Your provider's private key is stored in the database as plain text, with the same protection as the rest of the database. It is never committed, never logged and never sent to the browser. You can replace it but not read it back.</li>
+    <li>The bank redirect address is your own setting. It must be an <code>https://</code> address ending in <code>/banking/callback</code> (<code>http://</code> only for localhost). The callback is accepted only with the single-use <code>state</code> from your own login session.</li>
+    <li>Every banking query is filtered by owner. Another family member's connection, import or sync log entry returns "not found".</li>
+    <li>Posting and editing go through the existing ledger checks: ownership, balanced debits and credits, active accounts, your own categories.</li>
+    <li>There is no feature flag. Bank sync is always available, and nothing runs for you until you set up a provider. The only app-wide settings are the Enable Banking base URL and the sync schedule, in <code>application.yaml</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">09 · DELIVERY</span>
+    <h2>Four pull requests, in order</h2>
+    <p>Steps 1 to 3 are implemented on the branch <code>feat/bank-sync</code>. They are not merged yet, and have not been tested end to end against the Enable Banking sandbox.</p>
+  </div>
+  <ol class="steps">
+    <li><b>Edit transactions (done)</b><span>Reverse-and-reapply update, the same lock in delete, Edit action in the UI. Shipped in #21.</span></li>
+    <li><b>Connect a bank (implemented)</b><span>The four tables (<code>V1__init.sql</code>), per-user provider settings and the Settings card, the Enable Banking client with JWT signing, the bank picker, callback, pairing with Pocketr accounts, reconnect, disconnect.</span></li>
+    <li><b>Sync (implemented)</b><span>06:00 schedule, <b>Sync now</b> for chosen days, duplicate-safe import, Sync log for payments that could not be imported.</span></li>
+    <li><b>Inbox (implemented)</b><span>Manual review, bulk post, link to an existing entry, reject.</span></li>
+  </ol>
+  <p class="out"><b>Later, when needed:</b> AI categorising, then automatic posting. Asia and USA providers (one new <code>BankDataProvider</code> plus one setup dialog each). Pending transactions. Banks that fail completely in the Sync log. Anything that needs more stored columns.</p>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="step-no">10 · TERMS</span>
+    <h2>Glossary</h2>
+  </div>
+  <dl class="gloss">
+    <dt>ASPSP</dt><dd>Your bank, in PSD2 language.</dd>
+    <dt>PSU</dt><dd>You, the account holder. "PSU headers" tell the bank you are present right now.</dd>
+    <dt>Consent</dt><dd>Read access you grant at your bank, usually for 180 days.</dd>
+    <dt>Booked</dt><dd>A settled transaction. Pending ones are skipped because they don't have a stable id yet.</dd>
+    <dt>entry_reference</dt><dd>The bank's unique id for a booked transaction, used to skip duplicates. A transaction without one is not imported but listed in the Sync log.</dd>
+    <dt>Sync log</dt><dd>The page that lists payments Pocketr could not import, each with its reason.</dd>
+    <dt>Provider</dt><dd>The service that talks to your bank for you, such as Enable Banking. You set up your own app with it in Settings.</dd>
+    <dt>Counter-account</dt><dd>The other side of the double entry: an expense, income, or another of your accounts.</dd>
+    <dt>Counterpart</dt><dd>The Pocketr account that mirrors one bank account, 1 : 1.</dd>
+  </dl>
+</section>
+
+</main>
+</body>
+</html>

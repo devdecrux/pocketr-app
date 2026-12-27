@@ -8,6 +8,7 @@
 export async function resetAllDomainStores(): Promise<void> {
   const [
     { useAccountStore },
+    { useBankingStore },
     { useCategoryStore },
     { useCurrencyStore },
     { useLedgerStore },
@@ -15,6 +16,7 @@ export async function resetAllDomainStores(): Promise<void> {
     { useModeStore },
   ] = await Promise.all([
     import('@/stores/account'),
+    import('@/stores/banking'),
     import('@/stores/category'),
     import('@/stores/currency'),
     import('@/stores/ledger'),
@@ -23,6 +25,7 @@ export async function resetAllDomainStores(): Promise<void> {
   ])
 
   useAccountStore().$reset()
+  useBankingStore().$reset()
   useCategoryStore().$reset()
   useCurrencyStore().$reset()
   useLedgerStore().$reset()

@@ -141,10 +141,20 @@ class ManageAccountImpl(
             throw BadRequestException("Opening debt must be positive for LIABILITY accounts")
         }
 
+        val name = dto.name.trim()
+        accountRepository
+            .findByOwnerUserIdAndTypeAndCurrencyCodeAndNameAndStatus(
+                requireNotNull(owner.userId),
+                accountType,
+                currency.code,
+                name,
+                AccountStatus.ACTIVE,
+            )?.let { throw BadRequestException("An account named \"$name\" already exists") }
+
         val account =
             Account(
                 owner = owner,
-                name = dto.name.trim(),
+                name = name,
                 type = accountType,
                 currency = currency,
             )

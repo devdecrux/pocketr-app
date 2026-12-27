@@ -14,6 +14,32 @@ import java.util.UUID
 
 @Repository
 interface LedgerSplitRepository : JpaRepository<LedgerSplit, UUID> {
+    /**
+     * Splits on the accounts that can stand for a bank movement. Opening balance/debt entries (a split on an EQUITY
+     * account) never do; they are excluded here so callers need not load the other splits of each transaction.
+     */
+    @Query(
+        """
+        SELECT ls
+        FROM LedgerSplit ls
+        JOIN FETCH ls.transaction txn
+        WHERE ls.account.id IN :accountIds
+          AND txn.txnDate BETWEEN :dateFrom AND :dateTo
+          AND NOT EXISTS (
+              SELECT 1
+              FROM LedgerSplit equitySplit
+              JOIN equitySplit.account equityAccount
+              WHERE equitySplit.transaction = txn
+                AND equityAccount.type = com.decrux.pocketr.api.entities.db.ledger.AccountType.EQUITY
+          )
+        """,
+    )
+    fun findBankMovements(
+        accountIds: Collection<UUID>,
+        dateFrom: LocalDate,
+        dateTo: LocalDate,
+    ): List<LedgerSplit>
+
     @Query(
         """
         SELECT COALESCE(SUM(CASE WHEN ls.side = :debit THEN ls.amountMinor ELSE 0 END), 0)

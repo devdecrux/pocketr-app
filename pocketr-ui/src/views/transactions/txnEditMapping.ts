@@ -1,4 +1,5 @@
-import type { LedgerSplit, LedgerTxn } from '@/types/ledger'
+import type { CreateTxnRequest, LedgerSplit, LedgerTxn, SplitSide } from '@/types/ledger'
+import { isReversedTxn } from '@/utils/txnAccounts'
 import type { TxnTab } from '@/views/transactions/useTransactionDraft'
 
 /** Field values of one tab, ready to be assigned to the matching draft field set. */
@@ -38,17 +39,25 @@ const KIND_TABS: Record<string, TxnTab> = {
   DEBT_PAYMENT: 'debt-payment',
 }
 
+const OPPOSITE_SIDE: Record<SplitSide, SplitSide> = { CREDIT: 'DEBIT', DEBIT: 'CREDIT' }
+
 interface TxnSides {
   credit: LedgerSplit
   debit: LedgerSplit
 }
 
-/** The single credit and debit split the form builds; anything else does not fit a tab. */
+/**
+ * The single credit and debit split the form builds; anything else does not fit a tab. A refund or
+ * income paid back has them swapped, so that each account lands in its usual field.
+ */
 function twoSides(txn: LedgerTxn): TxnSides | null {
   if (txn.splits.length !== 2) return null
   const credit = txn.splits.filter((split) => split.side === 'CREDIT')
   const debit = txn.splits.filter((split) => split.side === 'DEBIT')
-  return credit.length === 1 && debit.length === 1 ? { credit: credit[0]!, debit: debit[0]! } : null
+  if (credit.length !== 1 || debit.length !== 1) return null
+  return isReversedTxn(txn)
+    ? { credit: debit[0]!, debit: credit[0]! }
+    : { credit: credit[0]!, debit: debit[0]! }
 }
 
 /**
@@ -62,6 +71,22 @@ function txnAmount({ credit, debit }: TxnSides, currency: string): number {
 /** Whether the edit form can represent `txn`: a form-created kind with one credit and one debit. */
 export function isTxnEditable(txn: LedgerTxn): boolean {
   return txn.txnKind in KIND_TABS && twoSides(txn) !== null
+}
+
+/**
+ * Keeps what the form cannot show of the edited `txn`: the direction of a refund or income paid
+ * back, and a category the Inbox put on a kind whose tab has no category field.
+ */
+export function keepFromOriginal(request: CreateTxnRequest, txn: LedgerTxn): CreateTxnRequest {
+  const reversed = isReversedTxn(txn)
+  return {
+    ...request,
+    splits: request.splits.map((split) => {
+      const side = reversed ? OPPOSITE_SIDE[split.side] : split.side
+      const original = txn.splits.find((candidate) => candidate.side === side)
+      return { categoryTagId: original?.categoryTagId, ...split, side }
+    }),
+  }
 }
 
 /**

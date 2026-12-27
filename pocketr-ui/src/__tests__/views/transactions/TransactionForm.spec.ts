@@ -8,7 +8,13 @@ import { useAccountStore } from '@/stores/account'
 import { useCurrencyStore } from '@/stores/currency'
 import { useModeStore } from '@/stores/mode'
 import type { CreateTxnRequest } from '@/types/ledger'
-import { buildAccount, CURRENCIES, freezeToday } from '@/__tests__/support/fixtures'
+import {
+  buildAccount,
+  buildSplit,
+  buildTxn,
+  CURRENCIES,
+  freezeToday,
+} from '@/__tests__/support/fixtures'
 import { mountInApp } from '@/__tests__/support/mount'
 
 function mountForm() {
@@ -178,5 +184,18 @@ describe('TransactionForm', () => {
 
     await pick(wrapper, 'transfer-to', 'savings')
     expect(wrapper.text()).not.toContain('cross-user transfer')
+  })
+
+  it('names the bank side of a refund as the account it arrives on', () => {
+    const refund = buildTxn({
+      splits: [
+        buildSplit({ accountId: 'daily', side: 'DEBIT', accountType: 'ASSET' }),
+        buildSplit({ accountId: 'living', side: 'CREDIT', accountType: 'EXPENSE' }),
+      ],
+    })
+    const text = mountInApp(() => h(TransactionForm, { id: 'txn-form', initial: refund })).text()
+
+    expect(text).toContain('Deposit to')
+    expect(text).not.toContain('Pay from')
   })
 })

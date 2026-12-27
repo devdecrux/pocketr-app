@@ -34,7 +34,8 @@
       "loggingIn": "Signing in...",
       "saving": "Saving...",
       "sending": "Sending...",
-      "uploading": "Uploading..."
+      "uploading": "Uploading...",
+      "disconnecting": "Disconnecting..."
     },
     "filters": {
       "button": "Filters",
@@ -347,7 +348,63 @@
         "title": "Profile"
       },
       "subtitle": "Your profile and everyday preferences.",
-      "title": "Settings"
+      "title": "Settings",
+      "banking": {
+        "title": "Bank sync",
+        "description": "Your banks sync every night.",
+        "empty": "No bank connected yet.",
+        "connect": "Connect a bank",
+        "sync": "Sync now",
+        "syncing": "Syncing...",
+        "reconnect": "Reconnect",
+        "accounts": "Accounts",
+        "disconnect": "Disconnect",
+        "disconnectTitle": "Disconnect {name}?",
+        "disconnectDescription": "Pocketr stops importing from this bank. Transactions already imported and posted stay.",
+        "expired": "Expired",
+        "validUntil": "Access valid until {date}",
+        "expiredOn": "Access ended on {date}. Reconnect to keep importing.",
+        "noAccounts": "No accounts imported yet.",
+        "setupFirst": "Set up a bank provider to connect a bank.",
+        "providersTitle": "Providers",
+        "connectionsTitle": "Connections",
+        "setUp": "Set up",
+        "configured": "Set up",
+        "notConfigured": "Not set up",
+        "providers": {
+          "ENABLE_BANKING": {
+            "name": "Enable Banking",
+            "region": "Europe"
+          }
+        },
+        "enableBanking": {
+          "title": "Enable Banking setup",
+          "description": "Bank sync uses your own Enable Banking app. Register one there and enter its details here.",
+          "applicationId": "Application ID",
+          "redirectUrl": "Redirect URL",
+          "redirectUrlHint": "Must match the redirect URL registered in your Enable Banking app.",
+          "privateKey": "Private key",
+          "privateKeyHelp": "The .pem file of your Enable Banking app (PKCS#8). It is stored for sync and never shown again.",
+          "chooseKey": "Choose key file",
+          "replaceKey": "Replace key file",
+          "keyUploaded": "Key uploaded",
+          "noKeyChosen": "No file chosen",
+          "removeKey": "Remove selected key file",
+          "keyTooLarge": "The key file is too large. Choose the .pem file of your Enable Banking app.",
+          "keyUnreadable": "The key file could not be read.",
+          "remove": "Remove setup",
+          "removing": "Removing...",
+          "removeConfirmTitle": "Remove the Enable Banking setup?",
+          "removeConfirmDescription": "This deletes your Enable Banking connections too. Imported and approved transactions stay."
+        },
+        "syncRange": {
+          "description": "Fetch the booked transactions of all your banks for these days, both included.",
+          "from": "From",
+          "to": "To",
+          "invalid": "To must not be before From.",
+          "submit": "Sync"
+        }
+      }
     },
     "transactions": {
       "actions": {
@@ -420,6 +477,85 @@
         "edit": "Edit {description}",
         "expand": "Show details of {description}",
         "expandAll": "Expand all rows"
+      }
+    },
+    "inbox": {
+      "title": "Inbox",
+      "subtitle": "Bank transactions waiting for you. Pick where each one goes, then approve it.",
+      "empty": "Nothing waiting. New bank transactions appear here after a sync.",
+      "selectAll": "Select all",
+      "selectRow": "Select {description}",
+      "selectedCount": "{count} selected",
+      "counterAccount": "Counter-account",
+      "approveSelected": "Approve {count}",
+      "rejectSelected": "Reject {count}",
+      "rejectConfirmTitle": "Reject {count} transaction? | Reject {count} transactions?",
+      "rejectConfirmDescription": "Rejected transactions leave the Inbox. A later sync that covers their days brings them back.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "link": "Link",
+      "matchNotice": "Did you already enter this on {date}? ·",
+      "matchNoticeNamed": "Did you already enter \"{description}\" on {date}? ·",
+      "from": "From",
+      "to": "To",
+      "approveRow": "Approve {description}",
+      "rejectRow": "Reject {description}"
+    },
+    "banking": {
+      "syncLog": {
+        "title": "Sync log",
+        "subtitle": "Bank payments that Pocketr could not import.",
+        "empty": "Nothing here. Bank payments that cannot be imported appear here after a sync.",
+        "bankAccount": "Bank and account",
+        "reason": "Reason",
+        "deleteRow": "Delete {description}",
+        "loggedOn": "Logged on {date}",
+        "deleteTitle": "Delete this entry?",
+        "deleteDescription": "“{name}” is removed from the log for good.",
+        "notImported": "{count} payment was not imported. | {count} payments were not imported.",
+        "open": "Open sync log",
+        "reasons": {
+          "NO_REFERENCE": "The bank sent no reference",
+          "OTHER_CURRENCY": "Not in the account's currency",
+          "INVALID_AMOUNT": "Too many decimals for the currency",
+          "INCOMPLETE": "Incomplete bank data"
+        }
+      },
+      "connect": {
+        "description": "Choose your bank. You will sign in on its own website and come back here.",
+        "provider": "Bank provider",
+        "selectProvider": "Select provider",
+        "country": "Country",
+        "bank": "Bank",
+        "selectCountry": "Select country",
+        "selectBank": "Select bank",
+        "search": "Search...",
+        "noResults": "No results.",
+        "submit": "Continue to bank"
+      },
+      "callback": {
+        "title": "Bank connection",
+        "working": "Finishing the connection...",
+        "cancelled": "The sign-in at the bank was cancelled. Nothing was changed.",
+        "invalid": "There is no valid response from the bank here. Check in Settings whether the bank is connected before you try again.",
+        "backToSettings": "Back to settings"
+      },
+      "pairing": {
+        "title": "Accounts from {name}",
+        "description": "Choose what each bank account becomes in Pocketr. You can change this any time in Settings. Transactions already imported stay.",
+        "defaultAccountName": "Bank account",
+        "modeLabel": "Pocketr account",
+        "modes": {
+          "new": "New account",
+          "existing": "Existing account",
+          "skip": "Don't import"
+        },
+        "newName": "New account name",
+        "noAccounts": "The bank returned no accounts. Allow access to them in your bank provider's settings, then choose “Share more accounts” under Accounts in Settings.",
+        "shareMore": "Share more accounts",
+        "shareMoreHint": "Is an account missing? Share it at the bank. Also select the ones you already import there, or their import stops.",
+        "unavailable": "The bank could not load this account. Keep it as it is, or stop importing it if it no longer works.",
+        "noMatchingAccount": "You have no free asset or liability account in {currency} to pair with."
       }
     }
   },
@@ -512,6 +648,28 @@
       "delete": "Failed to delete transaction.",
       "load": "Failed to load transactions.",
       "update": "Failed to update transaction."
+    },
+    "banking": {
+      "load": "Failed to load bank connections.",
+      "loadBanks": "Failed to load banks.",
+      "loadCountries": "Failed to load countries.",
+      "loadInbox": "Failed to load the Inbox.",
+      "loadSyncLog": "Failed to load the sync log.",
+      "deleteSyncLogEntry": "Failed to delete the entry.",
+      "connect": "Failed to start the bank connection.",
+      "reconnect": "Failed to reconnect the bank.",
+      "disconnect": "Failed to disconnect the bank.",
+      "sync": "Failed to sync transactions.",
+      "syncFailedBanks": "Could not sync: {banks}. Any other banks were synced.",
+      "callback": "Could not confirm the bank connection. Check in Settings whether the bank is connected before you try again.",
+      "pair": "Failed to save the accounts.",
+      "approve": "Failed to approve the transactions.",
+      "reject": "Failed to reject the transactions.",
+      "link": "Failed to link the transaction.",
+      "loadProviders": "Failed to load the bank providers.",
+      "saveProvider": "Failed to save the provider setup.",
+      "removeProvider": "Failed to remove the provider setup.",
+      "loadAccounts": "Failed to load the bank's accounts."
     }
   },
   "success": {

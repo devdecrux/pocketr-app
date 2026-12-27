@@ -504,6 +504,7 @@ class ManageLedgerCurrentBalanceIntegrationTest
             val today = LocalDate.now()
 
             postTxn(user, today, "Expense", cashId to "CREDIT", expenseId to "DEBIT")
+            postTxn(user, today, "Refund", cashId to "DEBIT", expenseId to "CREDIT")
             postTxn(user, today, "Debt payment", cashId to "CREDIT", liabilityId to "DEBIT")
             postTxn(user, today, "Income", cashId to "DEBIT", incomeId to "CREDIT")
             postTxn(user, today, "Transfer", savingsId to "DEBIT", cashId to "CREDIT")

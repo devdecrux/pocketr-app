@@ -55,6 +55,8 @@ object LedgerTxnSpecs {
             expenseSplit.where(
                 cb.equal(expenseSplitRoot.get<Any>("transaction").get<UUID>("id"), root.get<UUID>("id")),
                 cb.equal(expenseSplitRoot.get<Any>("account").get<AccountType>("type"), AccountType.EXPENSE),
+                // A refund credits the expense account, so it is not spending.
+                cb.equal(expenseSplitRoot.get<SplitSide>("side"), SplitSide.DEBIT),
             )
 
             val assetCreditSplit = query.subquery(Long::class.java)

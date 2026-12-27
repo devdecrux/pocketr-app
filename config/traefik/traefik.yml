@@ -12,6 +12,15 @@ entryPoints:
         readTimeout: 30s
         writeTimeout: 30s
         idleTimeout: 120s
+  # HTTPS for local testing of flows that require an https redirect URL (e.g. Enable Banking).
+  # Traefik serves its built-in self-signed certificate; accept the browser warning once.
+  websecure:
+    address: ":443"
+    transport:
+      respondingTimeouts:
+        readTimeout: 30s
+        writeTimeout: 30s
+        idleTimeout: 120s
 
 api:
   dashboard: false

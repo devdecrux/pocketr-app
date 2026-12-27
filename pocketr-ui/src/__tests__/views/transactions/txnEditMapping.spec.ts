@@ -60,6 +60,38 @@ describe('editing a transaction', () => {
       ],
     ],
     [
+      'refund',
+      buildTxn({
+        splits: [
+          buildSplit({ accountId: 'daily', side: 'DEBIT', accountType: 'ASSET' }),
+          buildSplit({
+            accountId: 'living',
+            side: 'CREDIT',
+            accountType: 'EXPENSE',
+            categoryTagId: 'c1',
+          }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
+        { accountId: 'living', side: 'CREDIT', amountMinor: 4680, categoryTagId: 'c1' },
+      ],
+    ],
+    [
+      'income paid back',
+      buildTxn({
+        txnKind: 'INCOME',
+        splits: [
+          buildSplit({ accountId: 'daily', side: 'CREDIT', accountType: 'ASSET' }),
+          buildSplit({ accountId: 'salary', side: 'DEBIT', accountType: 'INCOME' }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'CREDIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'DEBIT', amountMinor: 4680 },
+      ],
+    ],
+    [
       'transfer',
       buildTxn({
         txnKind: 'TRANSFER',
@@ -95,6 +127,34 @@ describe('editing a transaction', () => {
       expect(requestOf(txn)).toEqual({ ...BASE, splits })
     },
   )
+
+  it('keeps a category the Inbox put on a kind without a category field', () => {
+    const income = buildTxn({
+      txnKind: 'INCOME',
+      splits: [
+        buildSplit({ accountId: 'daily', side: 'DEBIT' }),
+        buildSplit({ accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' }),
+      ],
+    })
+    const incomingTransfer = buildTxn({
+      txnKind: 'TRANSFER',
+      splits: [
+        buildSplit({ accountId: 'daily', side: 'DEBIT' }),
+        buildSplit({ accountId: 'savings', side: 'CREDIT', categoryTagId: 'c1' }),
+      ],
+    })
+
+    for (const txn of [income, incomingTransfer]) {
+      const categories = requestOf(txn)?.splits.map((split) => [split.side, split.categoryTagId])
+      expect(Object.fromEntries(categories ?? [])).toEqual({ DEBIT: undefined, CREDIT: 'c1' })
+    }
+  })
+
+  it('clears the category of an expense when the user removes it', () => {
+    const draft = useTransactionDraft(buildTxn())
+    draft.expense.category = null
+    expect(draft.strategyResult.value.request?.splits[1]?.categoryTagId).toBeNull()
+  })
 
   it('takes the amount in the transaction currency, not the other account currency', () => {
     // 10.00 EUR leaves Daily account and arrives as 11.50 USD on the USD cash account.

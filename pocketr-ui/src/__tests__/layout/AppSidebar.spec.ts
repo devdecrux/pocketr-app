@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { listInbox } from '@/api/banking'
 import { api } from '@/api/http'
 import AppSidebar from '@/layout/AppSidebar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -12,13 +13,14 @@ import { mountRoute } from '@/__tests__/support/mount'
 
 const Page = { render: () => null }
 
-const PERSONAL_HREFS = ['/dashboard', '/transactions', '/accounts', '/categories']
+const PERSONAL_HREFS = ['/dashboard', '/transactions', '/inbox', '/accounts', '/categories']
 
 async function mountSidebar() {
   return mountRoute(AppSidebar, {
     path: '/dashboard',
     routes: [
       '/transactions',
+      '/inbox',
       '/accounts',
       '/categories',
       '/settings',
@@ -93,6 +95,35 @@ describe('AppSidebar', () => {
 
       expect(navHrefs(wrapper)).toEqual([...PERSONAL_HREFS, '/settings'])
     })
+  })
+
+  describe('inbox entry', () => {
+    it('shows the number of waiting imports', async () => {
+      signIn()
+      vi.mocked(listInbox).mockResolvedValue({
+        content: [],
+        page: 0,
+        size: 1,
+        totalElements: 2,
+        totalPages: 2,
+      })
+
+      const { wrapper } = await mountSidebar()
+
+      const inbox = wrapper.findAll('nav a').find((link) => link.attributes('href') === '/inbox')
+      expect(inbox?.text()).toContain('2')
+    })
+  })
+
+  it('keeps every page reachable when collapsed', async () => {
+    signIn()
+    const { wrapper } = await mountSidebar()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true }))
+    await flushPromises()
+
+    expect(wrapper.find('nav[data-collapsed="true"]').exists()).toBe(true)
+    expect(navHrefs(wrapper)).toEqual(PERSONAL_HREFS)
   })
 
   it('signs out from the profile menu and returns to the login page', async () => {

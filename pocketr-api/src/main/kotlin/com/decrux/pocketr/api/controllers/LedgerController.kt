@@ -3,7 +3,7 @@ package com.decrux.pocketr.api.controllers
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.dtos.BalanceDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
-import com.decrux.pocketr.api.entities.dtos.PagedTransactionsDto
+import com.decrux.pocketr.api.entities.dtos.PagedDto
 import com.decrux.pocketr.api.entities.dtos.TransactionDto
 import com.decrux.pocketr.api.services.ledger.ManageLedger
 import com.decrux.pocketr.api.services.ledger.TransactionListFilter
@@ -40,7 +40,7 @@ class LedgerController(
         @RequestParam(defaultValue = "false") spendingOnly: Boolean,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "15") size: Int,
-    ): PagedTransactionsDto =
+    ): PagedDto<TransactionDto> =
         manageLedger.listTransactions(
             user,
             TransactionListFilter(mode, householdId, dateFrom, dateTo, accountId, categoryId, spendingOnly),

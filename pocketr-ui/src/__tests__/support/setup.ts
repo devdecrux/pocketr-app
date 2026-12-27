@@ -22,6 +22,7 @@ vi.mock('@/api/http', () => ({
 }))
 vi.mock('@/api/csrf')
 vi.mock('@/api/accounts')
+vi.mock('@/api/banking')
 vi.mock('@/api/categories')
 vi.mock('@/api/currencies')
 vi.mock('@/api/households')

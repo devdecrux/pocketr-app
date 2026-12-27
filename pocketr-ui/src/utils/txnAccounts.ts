@@ -18,3 +18,15 @@ export function resolveSpendingAccountName(
   if (!split) return null
   return lookupAccount(split.accountId)?.name?.trim() || split.accountName?.trim() || null
 }
+
+/** Money moving against its kind: a refund of an expense, or income paid back. */
+export function isReversedTxn(txn: LedgerTxn): boolean {
+  return (
+    txn.splits.length === 2 &&
+    txn.splits.some(
+      (split) =>
+        (split.accountType === 'EXPENSE' && split.side === 'CREDIT') ||
+        (split.accountType === 'INCOME' && split.side === 'DEBIT'),
+    )
+  )
+}
