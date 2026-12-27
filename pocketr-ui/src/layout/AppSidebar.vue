@@ -60,7 +60,7 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
     icon: APP_ICONS.inbox,
     to: '/inbox',
     exact: true,
-    badge: bankingStore.newCount > 0 ? bankingStore.newCount : undefined,
+    badge: bankingStore.inboxCount > 0 ? bankingStore.inboxCount : undefined,
   },
   {
     label: t('views.accounts.title'),

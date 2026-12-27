@@ -1,4 +1,4 @@
-import type { CreateTxnRequest, LedgerSplit, LedgerTxn, SplitSide } from '@/types/ledger'
+import type { LedgerSplit, LedgerTxn } from '@/types/ledger'
 import { isReversedTxn } from '@/utils/txnAccounts'
 import type { TxnTab } from '@/views/transactions/useTransactionDraft'
 
@@ -19,6 +19,7 @@ export type TxnPrefill =
       deposit: string
       account: string
       amount: number
+      category: string | null
       description: string
     }
   | { tab: 'transfer'; date: string; from: string; to: string; amount: number; description: string }
@@ -38,8 +39,6 @@ const KIND_TABS: Record<string, TxnTab> = {
   TRANSFER: 'transfer',
   DEBT_PAYMENT: 'debt-payment',
 }
-
-const OPPOSITE_SIDE: Record<SplitSide, SplitSide> = { CREDIT: 'DEBIT', DEBIT: 'CREDIT' }
 
 interface TxnSides {
   credit: LedgerSplit
@@ -74,22 +73,6 @@ export function isTxnEditable(txn: LedgerTxn): boolean {
 }
 
 /**
- * Keeps what the form cannot show of the edited `txn`: the direction of a refund or income paid
- * back, and a category the Inbox put on a kind whose tab has no category field.
- */
-export function keepFromOriginal(request: CreateTxnRequest, txn: LedgerTxn): CreateTxnRequest {
-  const reversed = isReversedTxn(txn)
-  return {
-    ...request,
-    splits: request.splits.map((split) => {
-      const side = reversed ? OPPOSITE_SIDE[split.side] : split.side
-      const original = txn.splits.find((candidate) => candidate.side === side)
-      return { categoryTagId: original?.categoryTagId, ...split, side }
-    }),
-  }
-}
-
-/**
  * The inverse of the `txnStrategies` request builders: the tab and field values that rebuild the
  * request `txn` was created from, or `null` when the form cannot represent it.
  */
@@ -114,7 +97,13 @@ export function prefillFromTxn(txn: LedgerTxn): TxnPrefill | null {
         category: debit.categoryTagId ?? null,
       }
     case 'income':
-      return { tab, ...common, deposit: debit.accountId, account: credit.accountId }
+      return {
+        tab,
+        ...common,
+        deposit: debit.accountId,
+        account: credit.accountId,
+        category: credit.categoryTagId ?? null,
+      }
     case 'transfer':
       return { tab, ...common, from: credit.accountId, to: debit.accountId }
     default:

@@ -4,6 +4,7 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Account
 import com.decrux.pocketr.api.entities.db.ledger.AccountStatus
 import com.decrux.pocketr.api.entities.db.ledger.AccountType
@@ -11,9 +12,8 @@ import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.entities.dtos.AccountDto
 import com.decrux.pocketr.api.entities.dtos.BankCallbackDto
 import com.decrux.pocketr.api.entities.dtos.CreateAccountDto
+import com.decrux.pocketr.api.entities.dtos.InitiateBankConnectionDto
 import com.decrux.pocketr.api.entities.dtos.PairBankAccountDto
-import com.decrux.pocketr.api.entities.dtos.PairBankAccountsDto
-import com.decrux.pocketr.api.entities.dtos.StartBankConnectionDto
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.exceptions.NotFoundException
 import com.decrux.pocketr.api.repositories.AccountRepository
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doThrow
@@ -76,7 +75,7 @@ class ManageBankConnectionsImplTest {
     private val user = User(userId = 1L, password = "x", email = "alice@example.com")
     private val settings =
         mapOf("applicationId" to "app-1", "privateKeyPem" to "pem-1", "redirectUrl" to "https://app.example.com/banking/callback")
-    private val providerId = "ENABLE_BANKING"
+    private val providerId = BankProviderId.ENABLE_BANKING
     private val psu = PsuHeaders("127.0.0.1", null, null, null, null)
     private val transactionStatus = SimpleTransactionStatus()
     private val otherUser = User(userId = 2L, password = "x", email = "bob@example.com")
@@ -108,7 +107,7 @@ class ManageBankConnectionsImplTest {
             .thenReturn(BankProviderCredentials(1L, providerId, jacksonObjectMapper().writeValueAsString(settings)))
         `when`(provider.redirectUrl(settings)).thenReturn("https://app.example.com/banking/callback")
         `when`(provider.listBanks(settings, "BG")).thenReturn(listOf(ProviderBank("Test Bank", "BG", 7_776_000L)))
-        `when`(provider.startAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
+        `when`(provider.initiateAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
             .thenReturn("https://bank.example.com/auth")
         `when`(connectionRepository.save(any(BankConnection::class.java))).thenAnswer { invocation ->
             val connection = invocation.getArgument<BankConnection>(0)
@@ -133,11 +132,11 @@ class ManageBankConnectionsImplTest {
         vararg accounts: ProviderAccount = arrayOf(ProviderAccount("uid-1", "key-1", "Main", "EUR", "•••• 1234")),
     ) = ProviderSession(sessionId, now.plusSeconds(7_776_000L), accounts.toList())
 
-    private fun startAndGetState(connectionId: UUID? = null): String {
+    private fun initiateAndGetState(connectionId: UUID? = null): String {
         if (connectionId == null) {
-            service.startConnection(StartBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
+            service.initiateConnection(InitiateBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
         } else {
-            service.startReconnect(connectionId, user, session)
+            service.initiateReconnect(connectionId, user, session)
         }
         return (session.getAttribute(ManageBankConnectionsImpl.PENDING_AUTH_ATTRIBUTE) as PendingBankAuth).state
     }
@@ -167,15 +166,15 @@ class ManageBankConnectionsImplTest {
         return account
     }
 
-    private fun prepareOfferedAccounts(connection: BankConnection): UUID {
+    private fun prepareAccountsToPair(connection: BankConnection): UUID {
         val id = connection.id!!
         `when`(connectionRepository.findByIdAndOwnerUserId(id, 1L)).thenReturn(connection)
         session.setAttribute(
-            ManageBankConnectionsImpl.OFFERED_ACCOUNTS_ATTRIBUTE,
-            OfferedBankAccounts(
+            ManageBankConnectionsImpl.ACCOUNTS_TO_PAIR_ATTRIBUTE,
+            BankAccountsToPair(
                 id,
                 connection.sessionId,
-                arrayListOf(OfferedBankAccount("uid-1", "key-1", "EUR"), OfferedBankAccount("uid-2", "key-2", "EUR")),
+                arrayListOf(BankAccountToPair("uid-1", "key-1", "EUR"), BankAccountToPair("uid-2", "key-2", "EUR")),
             ),
         )
         return id
@@ -184,15 +183,15 @@ class ManageBankConnectionsImplTest {
     private fun pair(
         connectionId: UUID,
         vararg items: PairBankAccountDto,
-    ) = service.pairAccounts(connectionId, PairBankAccountsDto(items.toList()), user, session)
+    ) = service.pairAccounts(connectionId, items.toList(), user, session)
 
     @Test
-    @DisplayName("start stores a random pending state and builds validUntil from the bank's maximum consent validity")
-    fun startStoresState() {
-        val state = startAndGetState()
+    @DisplayName("initiating stores a random pending state and builds validUntil from the bank's maximum consent validity")
+    fun initiateStoresState() {
+        val state = initiateAndGetState()
 
         assertTrue(state.length >= 43)
-        verify(provider).startAuthorization(
+        verify(provider).initiateAuthorization(
             settings,
             "Test Bank",
             "BG",
@@ -202,35 +201,35 @@ class ManageBankConnectionsImplTest {
     }
 
     @Test
-    @DisplayName("start explains a redirect URL the provider does not allow")
-    fun startRedirectUriNotAllowed() {
-        `when`(provider.startAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
+    @DisplayName("initiating explains a redirect URL the provider does not allow")
+    fun initiateRedirectUriNotAllowed() {
+        `when`(provider.initiateAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
             .thenThrow(BankProviderException(BankProviderErrorCode.REDIRECT_URI_NOT_ALLOWED, "not allowed"))
 
         val ex =
             assertThrows(BadRequestException::class.java) {
-                service.startConnection(StartBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
+                service.initiateConnection(InitiateBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
             }
         assertTrue(ex.message!!.contains("https://app.example.com/banking/callback"))
         assertNull(session.getAttribute(ManageBankConnectionsImpl.PENDING_AUTH_ATTRIBUTE))
     }
 
     @Test
-    @DisplayName("start passes other provider failures through")
-    fun startOtherProviderFailure() {
-        `when`(provider.startAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
+    @DisplayName("initiating passes other provider failures through")
+    fun initiateOtherProviderFailure() {
+        `when`(provider.initiateAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString()))
             .thenThrow(BankProviderException(BankProviderErrorCode.OTHER, "boom"))
 
         assertThrows(BankProviderException::class.java) {
-            service.startConnection(StartBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
+            service.initiateConnection(InitiateBankConnectionDto(providerId, "Test Bank", "BG"), user, session)
         }
     }
 
     @Test
-    @DisplayName("start rejects an unknown bank")
-    fun startUnknownBank() {
+    @DisplayName("initiating rejects an unknown bank")
+    fun initiateUnknownBank() {
         assertThrows(BadRequestException::class.java) {
-            service.startConnection(StartBankConnectionDto(providerId, "Nope", "BG"), user, session)
+            service.initiateConnection(InitiateBankConnectionDto(providerId, "Nope", "BG"), user, session)
         }
         assertNull(session.getAttribute(ManageBankConnectionsImpl.PENDING_AUTH_ATTRIBUTE))
     }
@@ -238,7 +237,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("callback state is single-use, the provider is called only once")
     fun stateIsSingleUse() {
-        val state = startAndGetState()
+        val state = initiateAndGetState()
         `when`(provider.createSession(settings, "code-1")).thenReturn(providerSession())
 
         val result = service.completeCallback(BankCallbackDto("code-1", state), user, session)
@@ -253,7 +252,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("callback with a wrong state is rejected before the provider is called, and the current attempt can still finish")
     fun wrongStateRejected() {
-        val state = startAndGetState()
+        val state = initiateAndGetState()
 
         assertThrows(BadRequestException::class.java) {
             service.completeCallback(BankCallbackDto("code-1", "forged"), user, session)
@@ -268,7 +267,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("state is consumed even when the provider fails")
     fun stateConsumedOnProviderFailure() {
-        val state = startAndGetState()
+        val state = initiateAndGetState()
         `when`(provider.createSession(settings, "code-1")).thenThrow(BankProviderException(BankProviderErrorCode.OTHER, "boom"))
 
         assertThrows(BadRequestException::class.java) {
@@ -281,16 +280,16 @@ class ManageBankConnectionsImplTest {
     }
 
     @Test
-    @DisplayName("new connection is inserted and its accounts are offered for pairing")
+    @DisplayName("new connection is inserted and its accounts are returned for pairing")
     fun callbackCreatesConnection() {
-        val state = startAndGetState()
+        val state = initiateAndGetState()
         `when`(provider.createSession(settings, "code-1")).thenReturn(providerSession())
 
         val result = service.completeCallback(BankCallbackDto("code-1", state), user, session)
 
         assertEquals(
-            OfferedBankAccounts(result.connectionId, "session-1", arrayListOf(OfferedBankAccount("uid-1", "key-1", "EUR"))),
-            session.getAttribute(ManageBankConnectionsImpl.OFFERED_ACCOUNTS_ATTRIBUTE),
+            BankAccountsToPair(result.connectionId, "session-1", arrayListOf(BankAccountToPair("uid-1", "key-1", "EUR"))),
+            session.getAttribute(ManageBankConnectionsImpl.ACCOUNTS_TO_PAIR_ATTRIBUTE),
         )
         verify(provider, never()).deleteSession(anySettings(), anyString())
     }
@@ -301,7 +300,7 @@ class ManageBankConnectionsImplTest {
         val existing = connection()
         val id = existing.id!!
         `when`(connectionRepository.findByIdAndOwnerUserId(id, 1L)).thenReturn(existing, null)
-        val state = startAndGetState(id)
+        val state = initiateAndGetState(id)
 
         assertThrows(NotFoundException::class.java) {
             service.completeCallback(BankCallbackDto("code-1", state), user, session)
@@ -317,7 +316,7 @@ class ManageBankConnectionsImplTest {
         val id = existing.id!!
         `when`(connectionRepository.findByIdAndOwnerUserId(id, 1L)).thenReturn(existing)
         `when`(provider.createSession(settings, "code-2")).thenReturn(providerSession(sessionId = "new-session"))
-        val state = startAndGetState(id)
+        val state = initiateAndGetState(id)
 
         val result = service.completeCallback(BankCallbackDto("code-2", state), user, session)
 
@@ -344,10 +343,10 @@ class ManageBankConnectionsImplTest {
     }
 
     @Test
-    @DisplayName("a list offered before a reconnect cannot be saved")
+    @DisplayName("a list loaded before a reconnect cannot be saved")
     fun pairingRejectsOutdatedList() {
         val conn = connection()
-        val id = prepareOfferedAccounts(conn)
+        val id = prepareAccountsToPair(conn)
         conn.sessionId = "newer-session"
 
         assertThrows(BadRequestException::class.java) { pair(id, PairBankAccountDto("uid-1", newAccountName = "Main")) }
@@ -361,7 +360,7 @@ class ManageBankConnectionsImplTest {
         val id = conn.id!!
         `when`(connectionRepository.findByIdAndOwnerUserId(id, 1L)).thenReturn(conn)
         `when`(provider.createSession(settings, "code-2")).thenReturn(providerSession(sessionId = "new-session"))
-        val state = startAndGetState(id)
+        val state = initiateAndGetState(id)
         doThrow(TransactionSystemException("commit failed")).`when`(transactionManager).commit(transactionStatus)
 
         assertThrows(TransactionSystemException::class.java) {
@@ -378,10 +377,10 @@ class ManageBankConnectionsImplTest {
         val foreignId = UUID.randomUUID()
         `when`(connectionRepository.findByIdAndOwnerUserId(foreignId, 2L)).thenReturn(connection(foreignId))
 
-        assertThrows(NotFoundException::class.java) { service.startReconnect(foreignId, user, session) }
+        assertThrows(NotFoundException::class.java) { service.initiateReconnect(foreignId, user, session) }
         assertThrows(NotFoundException::class.java) { service.listAccounts(foreignId, user, session, psu) }
         assertThrows(NotFoundException::class.java) {
-            service.pairAccounts(foreignId, PairBankAccountsDto(emptyList()), user, session)
+            service.pairAccounts(foreignId, emptyList(), user, session)
         }
         assertThrows(NotFoundException::class.java) { service.disconnect(foreignId, user) }
         verify(provider, never()).deleteSession(anySettings(), anyString())
@@ -400,9 +399,9 @@ class ManageBankConnectionsImplTest {
     }
 
     @Test
-    @DisplayName("pairing rejects a uid that was not offered")
+    @DisplayName("pairing rejects a uid that is not in the list")
     fun pairingRejectsUnknownUid() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
 
         assertThrows(BadRequestException::class.java) {
             pair(id, PairBankAccountDto("uid-foreign", newAccountName = "Main"))
@@ -413,7 +412,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing rejects a currency mismatch")
     fun pairingRejectsCurrencyMismatch() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val usdAccount = ownedAccount(currency = usd)
 
         assertThrows(BadRequestException::class.java) {
@@ -425,7 +424,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing rejects an account linked to another connection but accepts one linked to this connection")
     fun pairingAccountLinkedElsewhere() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val account = ownedAccount()
         val otherConnection = connection()
         `when`(bankAccountRepository.findByAccountId(account.id!!))
@@ -448,7 +447,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing rejects an account owned by someone else")
     fun pairingRejectsForeignAccount() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val foreign = ownedAccount(owner = otherUser)
 
         assertThrows(BadRequestException::class.java) {
@@ -459,7 +458,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing rejects the same account used twice")
     fun pairingRejectsDuplicateAccount() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val account = ownedAccount()
 
         assertThrows(BadRequestException::class.java) {
@@ -474,7 +473,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing requires exactly one of accountId and newAccountName")
     fun pairingRequiresExactlyOne() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val account = ownedAccount()
 
         assertThrows(BadRequestException::class.java) {
@@ -488,7 +487,7 @@ class ManageBankConnectionsImplTest {
     @Test
     @DisplayName("pairing may skip bank accounts and creates new accounts")
     fun pairingAllowsSkip() {
-        val id = prepareOfferedAccounts(connection())
+        val id = prepareAccountsToPair(connection())
         val created = Account(id = UUID.randomUUID(), owner = user, name = "Main", type = AccountType.ASSET, currency = eur)
         val createdDto = AccountDto(created.id!!, 1L, "Main", "ASSET", "EUR", "ACTIVE", null, now)
         `when`(manageAccount.createAccount(CreateAccountDto("Main", "ASSET", "EUR"), user)).thenReturn(createdDto)
@@ -542,8 +541,8 @@ class ManageBankConnectionsImplTest {
 
         listOf(
             { service.listBanks(providerId, "BG", noSettings) },
-            { service.startConnection(StartBankConnectionDto(providerId, "Test Bank", "BG"), noSettings, session) },
-            { service.startReconnect(connectionId, noSettings, session) },
+            { service.initiateConnection(InitiateBankConnectionDto(providerId, "Test Bank", "BG"), noSettings, session) },
+            { service.initiateReconnect(connectionId, noSettings, session) },
             { service.completeCallback(BankCallbackDto("code", "state"), noSettings, pendingSession) },
             { service.listAccounts(connectionId, noSettings, session, psu) },
             { service.disconnect(connectionId, noSettings) },
@@ -552,32 +551,6 @@ class ManageBankConnectionsImplTest {
             assertEquals("Bank sync is not set up", ex.message)
         }
         assertTrue(service.listConnections(noSettings).isEmpty())
-        verify(provider, never()).startAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString())
-    }
-
-    @Test
-    @DisplayName("an unknown provider is a 400 for listing banks and starting a connection")
-    fun unknownProviderRejected() {
-        assertThrows(BadRequestException::class.java) { service.listBanks("NOPE", "BG", user) }
-        val ex =
-            assertThrows(BadRequestException::class.java) {
-                service.startConnection(StartBankConnectionDto("NOPE", "Test Bank", "BG"), user, session)
-            }
-        assertEquals("Unknown bank provider", ex.message)
-        assertNull(session.getAttribute(ManageBankConnectionsImpl.PENDING_AUTH_ATTRIBUTE))
-    }
-
-    @Test
-    @DisplayName("the pending authorization remembers the provider and the new connection stores it")
-    fun providerCarriedThroughCallback() {
-        val state = startAndGetState()
-        assertEquals(providerId, (session.getAttribute(ManageBankConnectionsImpl.PENDING_AUTH_ATTRIBUTE) as PendingBankAuth).provider)
-        `when`(provider.createSession(settings, "code-1")).thenReturn(providerSession())
-
-        service.completeCallback(BankCallbackDto("code-1", state), user, session)
-
-        val captor = ArgumentCaptor.forClass(BankConnection::class.java)
-        verify(connectionRepository).save(captor.capture())
-        assertEquals(providerId, captor.value.provider)
+        verify(provider, never()).initiateAuthorization(anySettings(), anyString(), anyString(), anyInstant(), anyString())
     }
 }

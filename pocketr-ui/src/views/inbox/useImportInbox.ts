@@ -6,7 +6,7 @@ import { translate } from '@/i18n/translate'
 import { useBankingStore } from '@/stores/banking'
 import { useCategoryStore } from '@/stores/category'
 import { useCurrencyStore } from '@/stores/currency'
-import type { ApproveInboxItem, InboxItem } from '@/types/banking'
+import type { AssignInboxItem, InboxItem } from '@/types/banking'
 import { useOwnAccounts } from '@/views/banking/useOwnAccounts'
 
 /** What the user chose for one imported row: where the other side goes and an optional category. */
@@ -22,11 +22,11 @@ interface RowDraft {
 export function buildApproveItems(
   ids: string[],
   drafts: Record<string, RowDraft>,
-): ApproveInboxItem[] {
+): AssignInboxItem[] {
   return ids.flatMap((id) => {
     const draft = drafts[id]
     if (!draft?.counterAccountId) return []
-    const item: ApproveInboxItem = { id, counterAccountId: draft.counterAccountId }
+    const item: AssignInboxItem = { id, counterAccountId: draft.counterAccountId }
     if (draft.categoryTagId) item.categoryTagId = draft.categoryTagId
     return [item]
   })
@@ -50,7 +50,7 @@ export function useImportInbox() {
     'errors.banking.loadInbox',
     ({ content, totalElements }) => {
       // The new rows are what the sidebar badge counts, on every page.
-      bankingStore.newCount = totalElements
+      bankingStore.inboxCount = totalElements
       // The selection only covers the rows on this page. Drafts stay: a stale one is never sent,
       // as only selected or approved ids are.
       const present = new Set(content.map((item) => item.id))
@@ -103,8 +103,22 @@ export function useImportInbox() {
     return drafts.value[id] ?? { counterAccountId: '', categoryTagId: null }
   }
 
+  /** Money to or from an asset or liability account is a transfer or debt payment. */
+  function isTransferAccount(accountId: string): boolean {
+    const type = accounts.value.find((account) => account.id === accountId)?.type
+    return type === 'ASSET' || type === 'LIABILITY'
+  }
+
+  /** Applies `patch`; transfers and debt payments have no category, so theirs is dropped. */
+  function patchDraft(draft: RowDraft, patch: Partial<RowDraft>): RowDraft {
+    const patched = { ...draft, ...patch }
+    return isTransferAccount(patched.counterAccountId)
+      ? { ...patched, categoryTagId: null }
+      : patched
+  }
+
   function setDraft(id: string, patch: Partial<RowDraft>): void {
-    drafts.value = { ...drafts.value, [id]: { ...draftOf(id), ...patch } }
+    drafts.value = { ...drafts.value, [id]: patchDraft(draftOf(id), patch) }
   }
 
   function toggle(id: string): void {
@@ -128,7 +142,7 @@ export function useImportInbox() {
 
   /** Gives every selected row what was just picked in bulk, and keeps the rest of each row. */
   function setBulkDraft(patch: Partial<RowDraft>): void {
-    bulkDraft.value = { ...bulkDraft.value, ...patch }
+    bulkDraft.value = patchDraft(bulkDraft.value, patch)
     selectedIds.value.forEach((id) => applyBulk(id, patch))
   }
 
@@ -150,14 +164,14 @@ export function useImportInbox() {
   }
 
   function approveIds(ids: string[]): Promise<void> {
-    const request = { items: buildApproveItems(ids, drafts.value) }
-    if (request.items.length === 0) return Promise.resolve()
-    return act(() => approveInboxItems(request), 'errors.banking.approve')
+    const assigned = buildApproveItems(ids, drafts.value)
+    if (assigned.length === 0) return Promise.resolve()
+    return act(() => approveInboxItems(assigned), 'errors.banking.approve')
   }
 
   const approveSelected = () => approveIds(selectedIds.value)
   const approveOne = (id: string) => approveIds([id])
-  const rejectIds = (ids: string[]) => act(() => rejectInboxItems({ ids }), 'errors.banking.reject')
+  const rejectIds = (ids: string[]) => act(() => rejectInboxItems(ids), 'errors.banking.reject')
   function link(item: InboxItem): Promise<void> {
     const match = item.match
     if (!match) return Promise.resolve()
@@ -183,6 +197,7 @@ export function useImportInbox() {
     goToPage,
     changePageSize,
     draftOf,
+    isTransferAccount,
     setDraft,
     toggle,
     toggleAll,

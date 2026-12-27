@@ -73,6 +73,7 @@ class EnableBankingSettingsTest {
             "",
             "/banking/callback",
             "http://app.example.com/banking/callback",
+            "http://localhost:5173/banking/callback",
             "ftp://app.example.com/banking/callback",
             "https://app.example.com/other",
             "https://app.example.com/banking/callback/extra",
@@ -92,8 +93,7 @@ class EnableBankingSettingsTest {
         strings = [
             "https://app.example.com/banking/callback",
             "https://app.example.com/sub/banking/callback",
-            "http://localhost:5173/banking/callback",
-            "http://127.0.0.1:8081/banking/callback",
+            "https://localhost:5173/banking/callback",
         ],
     )
     fun redirectUrlAccepted(url: String) {
@@ -101,11 +101,11 @@ class EnableBankingSettingsTest {
     }
 
     @Test
-    @DisplayName("the public view never carries the private key")
-    fun publicViewHidesKey() {
-        val view = settings.publicView(settings.merge(null, update()))
+    @DisplayName("the settings without secrets never carry the private key")
+    fun settingsWithoutSecretsHideKey() {
+        val withoutSecrets = settings.settingsWithoutSecrets(settings.merge(null, update()))
 
-        assertEquals(mapOf("applicationId" to "app-1", "redirectUrl" to redirectUrl), view)
-        assertFalse(view.toString().contains("PRIVATE KEY"))
+        assertEquals(mapOf("applicationId" to "app-1", "redirectUrl" to redirectUrl), withoutSecrets)
+        assertFalse(withoutSecrets.toString().contains("PRIVATE KEY"))
     }
 }

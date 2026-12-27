@@ -3,10 +3,9 @@ package com.decrux.pocketr.api.services.banking
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.dtos.BankSyncLogEntryDto
 import com.decrux.pocketr.api.entities.dtos.PagedDto
-import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.exceptions.NotFoundException
 import com.decrux.pocketr.api.repositories.BankTxnSyncLogRepository
-import org.springframework.data.domain.PageRequest
+import com.decrux.pocketr.api.services.pageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,12 +21,9 @@ class ManageBankSyncLogImpl(
         page: Int,
         size: Int,
     ): PagedDto<BankSyncLogEntryDto> {
-        if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
-            throw BadRequestException("Page must not be negative and size must be between 1 and $MAX_PAGE_SIZE")
-        }
         val newestFirst = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id"))
         val entries =
-            bankTxnSyncLogRepository.findAllByOwnerUserId(requireUserId(user), PageRequest.of(page, size, newestFirst))
+            bankTxnSyncLogRepository.findAllByOwnerUserId(requireUserId(user), pageRequest(page, size, newestFirst))
         return PagedDto(
             content =
                 entries.content.map {
@@ -48,9 +44,5 @@ class ManageBankSyncLogImpl(
         if (bankTxnSyncLogRepository.deleteByIdAndOwnerUserId(id, requireUserId(user)) == 0L) {
             throw NotFoundException("Sync log entry not found")
         }
-    }
-
-    private companion object {
-        const val MAX_PAGE_SIZE = 100
     }
 }

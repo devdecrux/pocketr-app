@@ -142,21 +142,21 @@ class BankSyncServiceImpl(
         val currency = requireNotNull(account.currency)
         val transactions = fetchTransactions(provider, settings, bankAccount, dateFrom, dateTo, psu)
         // A zero amount has no ledger side, so it cannot be posted or matched. It changes no balance either.
-        val outcomes = transactions.filterNot { it.amount?.signum() == 0 }.map { toOutcome(it, currency) }
-        val rows = outcomes.filterIsInstance<ImportRow>()
-        val logEntries = outcomes.filterIsInstance<NotImported>().map { toLogEntry(it, account.name, connection) }
+        val checks = transactions.filterNot { it.amount?.signum() == 0 }.map { checkIfImportable(it, currency) }
+        val importable = checks.filterIsInstance<CanImport>()
+        val logEntries = checks.filterIsInstance<CannotImport>().map { toLogEntry(it, account.name, connection) }
         transactionTemplate.executeWithoutResult {
             // The same account row lock the ledger takes when the Inbox approves or links a draft, so an insert
             // never runs between that write of `ledger_split.external_ref` and the deletion of the draft.
             accountRepository.findAllByIdInOrderByIdAsc(listOf(accountId))
-            rows.forEach { row ->
-                bankImportedTxnRepository.insertIfUnknown(
+            importable.forEach { txn ->
+                bankImportedTxnRepository.insertIfNew(
                     UUID.randomUUID(),
                     accountId,
-                    row.externalRef,
-                    row.bookingDate,
-                    row.amountMinor,
-                    row.description,
+                    txn.externalRef,
+                    txn.bookingDate,
+                    txn.amountMinor,
+                    txn.description,
                 )
             }
             bankTxnSyncLogRepository.saveAll(logEntries)
@@ -188,22 +188,22 @@ class BankSyncServiceImpl(
             provider.fetchBookedTransactions(settings, bankAccount.providerAccountUid, clampedFrom, dateTo, psu)
         }
 
-    private fun toOutcome(
+    private fun checkIfImportable(
         txn: ProviderTransaction,
         currency: Currency,
-    ): Outcome {
+    ): ImportCheck {
         if (txn.bookingDate == null || txn.amount == null || txn.currency == null) {
-            return NotImported(txn, BankTxnSyncLogReason.INCOMPLETE)
+            return CannotImport(txn, BankTxnSyncLogReason.INCOMPLETE)
         }
         // Without the bank's reference a later sync could not recognise the row, and would import it again.
-        val externalRef = txn.externalRef ?: return NotImported(txn, BankTxnSyncLogReason.NO_REFERENCE)
+        val externalRef = txn.externalRef ?: return CannotImport(txn, BankTxnSyncLogReason.NO_REFERENCE)
         if (!txn.currency.equals(currency.code, ignoreCase = true)) {
-            return NotImported(txn, BankTxnSyncLogReason.OTHER_CURRENCY)
+            return CannotImport(txn, BankTxnSyncLogReason.OTHER_CURRENCY)
         }
         val amountMinor =
             toMinorUnits(txn.amount, currency.minorUnit.toInt())
-                ?: return NotImported(txn, BankTxnSyncLogReason.INVALID_AMOUNT)
-        return ImportRow(
+                ?: return CannotImport(txn, BankTxnSyncLogReason.INVALID_AMOUNT)
+        return CanImport(
             externalRef = externalRef,
             bookingDate = txn.bookingDate,
             amountMinor = amountMinor,
@@ -212,15 +212,15 @@ class BankSyncServiceImpl(
     }
 
     private fun toLogEntry(
-        notImported: NotImported,
+        cannotImport: CannotImport,
         accountName: String,
         connection: BankConnection,
     ): BankTxnSyncLog {
-        val txn = notImported.txn
+        val txn = cannotImport.txn
         return BankTxnSyncLog(
             owner = connection.owner,
             type = BankTxnSyncLogType.TXN_NOT_IMPORTED,
-            reason = notImported.reason,
+            reason = cannotImport.reason,
             bankName = connection.bankName,
             data =
                 buildMap {
@@ -247,19 +247,19 @@ class BankSyncServiceImpl(
         if (updated > 0) logger.info("Bank connection {} session ended; marked as expired", connectionId)
     }
 
-    private sealed interface Outcome
+    private sealed interface ImportCheck
 
-    private data class ImportRow(
+    private data class CanImport(
         val externalRef: String,
         val bookingDate: LocalDate,
         val amountMinor: Long,
         val description: String,
-    ) : Outcome
+    ) : ImportCheck
 
-    private data class NotImported(
+    private data class CannotImport(
         val txn: ProviderTransaction,
         val reason: BankTxnSyncLogReason,
-    ) : Outcome
+    ) : ImportCheck
 
     companion object {
         private val logger = LoggerFactory.getLogger(BankSyncServiceImpl::class.java)

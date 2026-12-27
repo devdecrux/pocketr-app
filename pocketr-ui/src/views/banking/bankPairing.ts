@@ -1,4 +1,4 @@
-import type { BankAccountChoice, PairBankAccountsRequest } from '@/types/banking'
+import type { BankAccountChoice, PairBankAccount } from '@/types/banking'
 import type { Account } from '@/types/ledger'
 
 export type PairingMode = 'new' | 'existing' | 'skip'
@@ -11,42 +11,26 @@ export interface PairingRow {
   accountId: string
 }
 
-/** The name a new Pocketr account starts with: bank and account name, or just the bank, or `fallback`. */
-function defaultAccountName(
-  account: BankAccountChoice,
-  bankName: string,
-  fallback: string,
-): string {
-  const name = [bankName, account.name ?? account.maskedIdentifier ?? '']
-    .map((part) => part.trim())
+/** The name a new Pocketr account starts with: bank, account name and the end of the IBAN, if known. */
+function defaultAccountName(account: BankAccountChoice, bankName: string): string {
+  return [bankName, account.name, account.maskedIdentifier]
+    .map((part) => part?.trim())
     .filter(Boolean)
     .join(' ')
-  return name || fallback
 }
 
 /**
  * One row per bank account: it starts as the Pocketr account it is paired with. Unpaired ones start as new
  * accounts while the connection has no pairing at all, and otherwise as not imported.
- * Banks often name every account after its owner, so a repeated name gets the end of its IBAN.
  */
-export function buildPairingRows(
-  accounts: BankAccountChoice[],
-  bankName: string,
-  fallbackName: string,
-): PairingRow[] {
+export function buildPairingRows(accounts: BankAccountChoice[], bankName: string): PairingRow[] {
   const unpairedMode = accounts.some((account) => account.accountId) ? 'skip' : 'new'
-  const names = accounts.map((account) => defaultAccountName(account, bankName, fallbackName))
-  return accounts.map((bankAccount, index) => {
-    const name = names[index]!
-    const iban = bankAccount.maskedIdentifier ?? ''
-    const isRepeated = names.filter((other) => other === name).length > 1
-    return {
-      bankAccount,
-      mode: bankAccount.accountId ? 'existing' : unpairedMode,
-      newName: isRepeated && !name.includes(iban) ? `${name} ${iban}` : name,
-      accountId: bankAccount.accountId ?? '',
-    }
-  })
+  return accounts.map((bankAccount) => ({
+    bankAccount,
+    mode: bankAccount.accountId ? 'existing' : unpairedMode,
+    newName: defaultAccountName(bankAccount, bankName),
+    accountId: bankAccount.accountId ?? '',
+  }))
 }
 
 /** The `accounts` a bank account can be paired with: ASSET or LIABILITY of its currency. */
@@ -75,14 +59,12 @@ export function isPairingValid(rows: PairingRow[]): boolean {
 }
 
 /** The PATCH body: skipped rows are left out, and each row names an existing account or a new one, never both. */
-export function buildPairingRequest(rows: PairingRow[]): PairBankAccountsRequest {
-  return {
-    accounts: rows
-      .filter((row) => row.mode !== 'skip')
-      .map((row) =>
-        row.mode === 'existing'
-          ? { providerAccountUid: row.bankAccount.uid, accountId: row.accountId }
-          : { providerAccountUid: row.bankAccount.uid, newAccountName: row.newName.trim() },
-      ),
-  }
+export function buildPairingRequest(rows: PairingRow[]): PairBankAccount[] {
+  return rows
+    .filter((row) => row.mode !== 'skip')
+    .map((row) =>
+      row.mode === 'existing'
+        ? { providerAccountUid: row.bankAccount.uid, accountId: row.accountId }
+        : { providerAccountUid: row.bankAccount.uid, newAccountName: row.newName.trim() },
+    )
 }

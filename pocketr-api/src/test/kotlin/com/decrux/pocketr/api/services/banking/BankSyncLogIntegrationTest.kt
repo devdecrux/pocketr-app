@@ -4,6 +4,7 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Account
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.exceptions.NotFoundException
@@ -49,9 +50,10 @@ class BankSyncLogIntegrationTest
         private val transactionManager: PlatformTransactionManager,
         private val testEntityManager: TestEntityManager,
     ) {
+        private val providerId = BankProviderId.ENABLE_BANKING
         private val day = LocalDate.of(2026, 3, 1)
         private val firstSync = Instant.parse("2026-03-02T04:00:00Z")
-        private val payment = ProviderTransaction(null, day, day, BigDecimal("-25.00"), "EUR", "За \"водата\"", "Lidl")
+        private val transaction = ProviderTransaction(null, day, day, BigDecimal("-25.00"), "EUR", "За \"водата\"", "Lidl")
         private val syncLog = ManageBankSyncLogImpl(bankTxnSyncLogRepository)
         private lateinit var owner: User
 
@@ -60,12 +62,12 @@ class BankSyncLogIntegrationTest
             owner = testEntityManager.persistAndFlush(User(password = "encoded", email = "sync-log@example.com"))
             val eur = testEntityManager.persistAndFlush(Currency(code = "EUR", minorUnit = 2, name = "Euro"))
             val account = testEntityManager.persistAndFlush(Account(owner = owner, name = "Checking", currency = eur))
-            testEntityManager.persistAndFlush(BankProviderCredentials(requireNotNull(owner.userId), PROVIDER, "{}"))
+            testEntityManager.persistAndFlush(BankProviderCredentials(requireNotNull(owner.userId), providerId, "{}"))
             val connection =
                 testEntityManager.persistAndFlush(
                     BankConnection(
                         owner = owner,
-                        provider = PROVIDER,
+                        provider = providerId,
                         bankName = "Bank",
                         bankCountry = "BG",
                         sessionId = "session",
@@ -78,8 +80,8 @@ class BankSyncLogIntegrationTest
         @Test
         @DisplayName("every failure adds an entry, also for identical transactions and a repeated sync")
         fun everyFailureAddsAnEntry() {
-            assertEquals(2, sync(listOf(payment, payment), firstSync))
-            assertEquals(1, sync(listOf(payment), firstSync.plusSeconds(60)))
+            assertEquals(2, sync(listOf(transaction, transaction), firstSync))
+            assertEquals(1, sync(listOf(transaction), firstSync.plusSeconds(60)))
 
             val entries = syncLog.list(owner, 0, 15).content
 
@@ -101,7 +103,7 @@ class BankSyncLogIntegrationTest
         @DisplayName("a user can list and delete only their own entries")
         fun entriesBelongToTheirOwner() {
             val stranger = testEntityManager.persistAndFlush(User(password = "encoded", email = "stranger@example.com"))
-            sync(listOf(payment), firstSync)
+            sync(listOf(transaction), firstSync)
             val id =
                 syncLog
                     .list(owner, 0, 15)
@@ -124,7 +126,7 @@ class BankSyncLogIntegrationTest
             at: Instant,
         ): Int {
             val provider =
-                mock(BankDataProvider::class.java) { call -> if (call.method.name == "getId") PROVIDER else transactions }
+                mock(BankDataProvider::class.java) { call -> if (call.method.name == "getId") providerId else transactions }
             val service =
                 BankSyncServiceImpl(
                     BankProviders(listOf(provider), credentialsRepository),
@@ -140,9 +142,5 @@ class BankSyncLogIntegrationTest
             testEntityManager.flush()
             testEntityManager.clear()
             return result.notImportedCount
-        }
-
-        private companion object {
-            const val PROVIDER = "ENABLE_BANKING"
         }
     }

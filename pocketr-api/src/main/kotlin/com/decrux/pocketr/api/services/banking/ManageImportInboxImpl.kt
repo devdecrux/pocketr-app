@@ -4,12 +4,10 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankImportedTxn
 import com.decrux.pocketr.api.entities.db.ledger.LedgerSplit
 import com.decrux.pocketr.api.entities.db.ledger.SplitSide
-import com.decrux.pocketr.api.entities.dtos.ApproveInboxItemDto
-import com.decrux.pocketr.api.entities.dtos.ApproveInboxItemsDto
+import com.decrux.pocketr.api.entities.dtos.AssignInboxItemDto
 import com.decrux.pocketr.api.entities.dtos.CreateSplitDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
 import com.decrux.pocketr.api.entities.dtos.InboxItemDto
-import com.decrux.pocketr.api.entities.dtos.InboxItemIdsDto
 import com.decrux.pocketr.api.entities.dtos.InboxMatchDto
 import com.decrux.pocketr.api.entities.dtos.LinkInboxItemDto
 import com.decrux.pocketr.api.entities.dtos.PagedDto
@@ -19,8 +17,9 @@ import com.decrux.pocketr.api.repositories.AccountRepository
 import com.decrux.pocketr.api.repositories.BankImportedTxnRepository
 import com.decrux.pocketr.api.repositories.LedgerSplitRepository
 import com.decrux.pocketr.api.repositories.LedgerTxnRepository
+import com.decrux.pocketr.api.services.MAX_PAGE_SIZE
 import com.decrux.pocketr.api.services.ledger.ManageLedger
-import org.springframework.data.domain.PageRequest
+import com.decrux.pocketr.api.services.pageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -49,18 +48,13 @@ class ManageImportInboxImpl(
         page: Int,
         size: Int,
     ): PagedDto<InboxItemDto> {
-        val userId = requireUserId(user)
-        if (page < 0 || size !in 1..MAX_ITEMS) {
-            throw BadRequestException("Page must not be negative and size must be between 1 and $MAX_ITEMS")
-        }
-
         val pageable =
-            PageRequest.of(
+            pageRequest(
                 page,
                 size,
                 Sort.by(Sort.Direction.DESC, "bookingDate").and(Sort.by(Sort.Direction.ASC, "id")),
             )
-        val pageResult = bankImportedTxnRepository.findAllByAccountOwnerUserId(userId, pageable)
+        val pageResult = bankImportedTxnRepository.findAllByAccountOwnerUserId(requireUserId(user), pageable)
         val rows = pageResult.content
         val matches = findMatches(rows)
 
@@ -90,11 +84,11 @@ class ManageImportInboxImpl(
 
     @Transactional
     override fun approve(
-        dto: ApproveInboxItemsDto,
+        items: List<AssignInboxItemDto>,
         user: User,
     ) {
-        val rows = loadOwnedDrafts(dto.items.map { it.id }, user)
-        val itemsById = dto.items.associateBy { it.id }
+        val rows = loadOwnedDrafts(items.map { it.id }, user)
+        val itemsById = items.associateBy { it.id }
         rows.forEach { approveOne(it, itemsById.getValue(requireNotNull(it.id)), user) }
     }
 
@@ -115,7 +109,7 @@ class ManageImportInboxImpl(
         accountRepository.findAllByIdInOrderByIdAsc(listOf(row.requireAccountId()))
 
         val candidates =
-            loadBankMovements(listOf(row)).filter { it.transaction?.id == dto.ledgerTxnId && it.matches(row) }
+            loadMatchCandidates(listOf(row)).filter { it.transaction?.id == dto.ledgerTxnId && it.matches(row) }
         if (candidates.isEmpty()) {
             throw BadRequestException(TRANSACTION_DOES_NOT_MATCH)
         }
@@ -129,15 +123,15 @@ class ManageImportInboxImpl(
 
     @Transactional
     override fun reject(
-        dto: InboxItemIdsDto,
+        ids: List<UUID>,
         user: User,
     ) {
-        bankImportedTxnRepository.deleteAll(loadOwnedDrafts(dto.ids, user))
+        bankImportedTxnRepository.deleteAll(loadOwnedDrafts(ids, user))
     }
 
     private fun approveOne(
         row: BankImportedTxn,
-        item: ApproveInboxItemDto,
+        item: AssignInboxItemDto,
         user: User,
     ) {
         val bankAccountId = row.requireAccountId()
@@ -205,7 +199,7 @@ class ManageImportInboxImpl(
             return emptyMap()
         }
 
-        val freeSplits = loadBankMovements(rows).filter { it.externalRef == null }
+        val freeSplits = loadMatchCandidates(rows).filter { it.externalRef == null }
         val pairs =
             rows
                 .flatMap { row -> freeSplits.filter { it.matches(row) }.map { row to it } }
@@ -225,14 +219,14 @@ class ManageImportInboxImpl(
         return matches
     }
 
-    private fun loadBankMovements(rows: List<BankImportedTxn>): List<LedgerSplit> =
-        ledgerSplitRepository.findBankMovements(
+    private fun loadMatchCandidates(rows: List<BankImportedTxn>): List<LedgerSplit> =
+        ledgerSplitRepository.findMatchCandidates(
             rows.map { it.requireAccountId() }.distinct(),
             rows.minOf { it.bookingDate }.minusDays(MATCH_WINDOW_DAYS),
             rows.maxOf { it.bookingDate }.plusDays(MATCH_WINDOW_DAYS),
         )
 
-    /** The rules shared by the suggestion and the link; [loadBankMovements] already leaves out opening entries. */
+    /** The rules shared by the suggestion and the link; [loadMatchCandidates] already leaves out opening entries. */
     private fun LedgerSplit.matches(row: BankImportedTxn): Boolean =
         account?.id == row.requireAccountId() &&
             side == bankSideOf(row) &&
@@ -260,8 +254,8 @@ class ManageImportInboxImpl(
         const val INDIVIDUAL_MODE = "INDIVIDUAL"
         const val MATCH_WINDOW_DAYS = 3L
 
-        /** Per page and per bulk request; the largest page size the UI offers. */
-        const val MAX_ITEMS = 100
+        /** Per bulk request; a full page of the largest size the UI offers. */
+        const val MAX_ITEMS = MAX_PAGE_SIZE
         const val TRANSACTION_DOES_NOT_MATCH = "Transaction does not match the imported bank transaction"
     }
 }

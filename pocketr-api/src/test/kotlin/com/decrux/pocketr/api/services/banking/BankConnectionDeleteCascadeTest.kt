@@ -3,6 +3,7 @@ package com.decrux.pocketr.api.services.banking
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Account
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.repositories.BankConnectionRepository
@@ -35,7 +36,7 @@ class BankConnectionDeleteCascadeTest
                 testEntityManager.persistAndFlush(
                     BankConnection(
                         owner = owner,
-                        provider = "ENABLE_BANKING",
+                        provider = BankProviderId.ENABLE_BANKING,
                         bankName = "Bank",
                         bankCountry = "BG",
                         sessionId = "session-1",

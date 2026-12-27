@@ -26,15 +26,15 @@ function mountForm() {
   return { wrapper, onSubmit, onValid }
 }
 
-/** The account select of a form field, by the name its id ends with. */
+/** The select of a form field, by the name its id ends with. */
 function selectFor(wrapper: VueWrapper, field: string) {
   return wrapper
     .findAllComponents(AppSelect)
     .find((select) => String(select.props('id')).endsWith(`-${field}`))!
 }
 
-async function pick(wrapper: VueWrapper, field: string, accountId: string) {
-  selectFor(wrapper, field).vm.$emit('update:modelValue', accountId)
+async function pick(wrapper: VueWrapper, field: string, value: string) {
+  selectFor(wrapper, field).vm.$emit('update:modelValue', value)
   await flushPromises()
 }
 
@@ -89,16 +89,17 @@ describe('TransactionForm', () => {
   })
 
   it('builds income, transfer and debt payment requests with the right account sides', async () => {
-    const cases: [string, [string, string][], { accountId: string; side: string }[]][] = [
+    const cases: [string, [string, string][], Partial<CreateTxnRequest['splits'][number]>[]][] = [
       [
         'Income',
         [
           ['income-account', 'salary'],
           ['income-deposit', 'daily'],
+          ['income-category', 'c1'],
         ],
         [
           { accountId: 'daily', side: 'DEBIT' },
-          { accountId: 'salary', side: 'CREDIT' },
+          { accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' },
         ],
       ],
       [

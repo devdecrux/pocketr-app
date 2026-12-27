@@ -1,6 +1,7 @@
 package com.decrux.pocketr.api.services.banking
 
 import com.decrux.pocketr.api.entities.db.auth.User
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.dtos.BankProviderDto
 import com.decrux.pocketr.api.entities.dtos.UpdateBankProviderDto
 
@@ -13,14 +14,14 @@ interface ManageBankProviders {
      * longer accepts is marked as expired when it is next used, and can be reconnected.
      */
     fun update(
-        provider: String,
+        provider: BankProviderId,
         dto: UpdateBankProviderDto,
         user: User,
     ): BankProviderDto
 
     /** Deletes the caller's settings for [provider] and the caller's connections of that provider. */
     fun delete(
-        provider: String,
+        provider: BankProviderId,
         user: User,
     )
 }

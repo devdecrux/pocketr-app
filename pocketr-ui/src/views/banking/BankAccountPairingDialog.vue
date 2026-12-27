@@ -38,13 +38,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const { accounts: ownAccounts, load: loadOwnAccounts } = useOwnAccounts()
 
-const rows = ref(
-  buildPairingRows(
-    props.choices.accounts,
-    props.choices.bankName,
-    t('views.banking.pairing.defaultAccountName'),
-  ),
-)
+const rows = ref(buildPairingRows(props.choices.accounts, props.choices.bankName))
 const isBusy = ref(false)
 const error = ref('')
 

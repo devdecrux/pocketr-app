@@ -25,7 +25,7 @@ describe('buildPairingRows', () => {
   it('suggests new accounts for a connection without pairings, and otherwise leaves unpaired ones out', () => {
     const unpaired = bankAccount({ uid: 'uid-2' })
     const modesOf = (accounts: BankAccountChoice[]) =>
-      buildPairingRows(accounts, 'DSK', 'Bank account').map((row) => [row.mode, row.accountId])
+      buildPairingRows(accounts, 'DSK').map((row) => [row.mode, row.accountId])
 
     expect(modesOf([bankAccount(), unpaired])).toEqual([
       ['new', ''],
@@ -37,17 +37,16 @@ describe('buildPairingRows', () => {
     ])
   })
 
-  it('tells accounts with the same name apart by the end of their IBAN', () => {
-    const owner = { name: 'Ivan Petrov' }
+  it('names a new account after its bank and name, always with the end of the IBAN the bank sent', () => {
     const accounts = [
-      bankAccount({ ...owner, maskedIdentifier: '•••• 1234' }),
-      bankAccount({ ...owner, maskedIdentifier: '•••• 5678' }),
-      bankAccount({ name: 'Savings', maskedIdentifier: '•••• 9012' }),
+      bankAccount({ name: 'Ivan Petrov', maskedIdentifier: '•••• 1234' }),
+      bankAccount({ maskedIdentifier: '•••• 1234' }),
+      bankAccount({ name: 'Savings' }),
     ]
 
-    expect(buildPairingRows(accounts, 'DSK', 'Bank account').map((row) => row.newName)).toEqual([
+    expect(buildPairingRows(accounts, 'DSK').map((row) => row.newName)).toEqual([
       'DSK Ivan Petrov •••• 1234',
-      'DSK Ivan Petrov •••• 5678',
+      'DSK •••• 1234',
       'DSK Savings',
     ])
   })
@@ -76,12 +75,10 @@ describe('buildPairingRequest', () => {
       },
     ]
 
-    expect(buildPairingRequest(rows)).toEqual({
-      accounts: [
-        { providerAccountUid: 'uid-1', newAccountName: 'DSK Current' },
-        { providerAccountUid: 'uid-2', accountId: 'acc-7' },
-      ],
-    })
+    expect(buildPairingRequest(rows)).toEqual([
+      { providerAccountUid: 'uid-1', newAccountName: 'DSK Current' },
+      { providerAccountUid: 'uid-2', accountId: 'acc-7' },
+    ])
   })
 })
 

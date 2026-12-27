@@ -7,8 +7,6 @@ import { providerDetail, useBankProviderLabels } from '@/views/banking/bankProvi
 
 defineProps<{
   providers: BankProvider[]
-  /** Ids of the providers that have a setup dialog; the others cannot be set up here. */
-  setupProviderIds: string[]
   disabled: boolean
 }>()
 
@@ -18,9 +16,7 @@ const { t } = useI18n()
 const { providerName, providerRegion } = useBankProviderLabels()
 
 function providerLabel(provider: BankProvider): string {
-  const region = providerRegion(provider.provider)
-  const name = providerName(provider.provider)
-  return region ? `${name} · ${region}` : name
+  return `${providerName(provider.provider)} · ${providerRegion(provider.provider)}`
 }
 </script>
 
@@ -61,7 +57,7 @@ function providerLabel(provider: BankProvider): string {
         :variant="provider.configured ? 'outline' : 'solid'"
         :icon="provider.configured ? APP_ICONS.edit : APP_ICONS.settings"
         :label="provider.configured ? t('common.actions.edit') : t('views.settings.banking.setUp')"
-        :disabled="disabled || !setupProviderIds.includes(provider.provider)"
+        :disabled="disabled"
         class="max-lg:w-full"
         @click="emit('setup', provider)"
       />

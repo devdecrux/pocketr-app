@@ -32,5 +32,5 @@ it('rejects the selected rows only after the user confirms', async () => {
   expect(rejectInboxItems).not.toHaveBeenCalled()
 
   await click(buttonIn(dialogByTitle('Reject 2 transactions?'), 'Reject 2'))
-  expect(rejectInboxItems).toHaveBeenCalledExactlyOnceWith({ ids: ['imp-LIDL', 'imp-SHELL'] })
+  expect(rejectInboxItems).toHaveBeenCalledExactlyOnceWith(['imp-LIDL', 'imp-SHELL'])
 })

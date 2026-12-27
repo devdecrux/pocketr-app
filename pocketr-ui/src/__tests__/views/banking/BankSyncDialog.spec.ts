@@ -65,14 +65,14 @@ describe('BankSyncDialog', () => {
     expect(onSynced).toHaveBeenCalledOnce()
   })
 
-  it('stays open with the number of payments not imported and a link to them, until the next sync', async () => {
+  it('stays open with the number of transactions not imported and a link to them, until the next sync', async () => {
     vi.mocked(syncNow).mockResolvedValueOnce({ failedBanks: ['N26'], notImportedCount: 2 })
     const { root } = await openDialog()
 
     await click(buttonIn(root, 'Sync'))
     const dialog = dialogByTitle('Sync now')
     expect(alertText(dialog)).toContain('N26')
-    expect(dialog.textContent).toContain('2 payments were not imported.')
+    expect(dialog.textContent).toContain('2 transactions were not imported.')
     expect(dialog.querySelector('a')?.getAttribute('href')).toBe('/banking/sync-log')
 
     vi.mocked(syncNow).mockRejectedValueOnce(httpError('Bank is not reachable'))

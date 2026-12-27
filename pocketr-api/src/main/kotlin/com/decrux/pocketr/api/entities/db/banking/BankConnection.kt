@@ -3,6 +3,8 @@ package com.decrux.pocketr.api.entities.db.banking
 import com.decrux.pocketr.api.entities.db.auth.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
 import jakarta.persistence.ForeignKey
 import jakarta.persistence.GeneratedValue
@@ -27,8 +29,9 @@ class BankConnection(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_user_id", nullable = false, foreignKey = ForeignKey(name = "fk_bank_connection_owner"))
     var owner: User? = null,
+    @Enumerated(EnumType.STRING)
     @Column(name = "provider", nullable = false, length = 64)
-    var provider: String = "",
+    var provider: BankProviderId = BankProviderId.ENABLE_BANKING,
     @Column(name = "bank_name", nullable = false)
     var bankName: String = "",
     @Column(name = "bank_country", nullable = false, length = 2)

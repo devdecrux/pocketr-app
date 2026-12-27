@@ -76,6 +76,7 @@ async function confirmReject(): Promise<void> {
           @update:model-value="inbox.setBulkDraft({ counterAccountId: $event })"
         />
         <AppSelect
+          v-if="!inbox.isTransferAccount(inbox.bulkDraft.counterAccountId)"
           v-bind="categoryBind"
           :model-value="inbox.bulkDraft.categoryTagId"
           :aria-label="t('common.fields.category')"

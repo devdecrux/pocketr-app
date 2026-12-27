@@ -3,10 +3,10 @@ import { h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import {
   disconnectConnection,
+  initiateReconnect,
   listBankAccounts,
   listConnections,
   pairAccounts,
-  reconnectConnection,
 } from '@/api/banking'
 import type { BankConnection } from '@/types/banking'
 import SettingsBankConnectionsCard from '@/views/settings/SettingsBankConnectionsCard.vue'
@@ -64,9 +64,9 @@ describe('SettingsBankConnectionsCard connection actions', () => {
     expect(empty.disabled).toBe(true)
     expect(pairAccounts).not.toHaveBeenCalled()
 
-    vi.mocked(reconnectConnection).mockResolvedValue({ authUrl: '#bank' })
+    vi.mocked(initiateReconnect).mockResolvedValue('#bank')
     await click(buttonIn(dialogByTitle('Accounts from Bank'), 'Share more accounts'))
-    expect(reconnectConnection).toHaveBeenCalledExactlyOnceWith('conn-1')
+    expect(initiateReconnect).toHaveBeenCalledExactlyOnceWith('conn-1')
   })
 
   it('marks an account the bank failed on and keeps its pairing on save', async () => {
@@ -92,9 +92,9 @@ describe('SettingsBankConnectionsCard connection actions', () => {
     expect(dialog.textContent).toContain('The bank could not load this account')
     await click(buttonIn(dialog, 'Save'))
 
-    expect(pairAccounts).toHaveBeenCalledExactlyOnceWith('conn-1', {
-      accounts: [{ providerAccountUid: 'uid-1', accountId: 'acc-1' }],
-    })
+    expect(pairAccounts).toHaveBeenCalledExactlyOnceWith('conn-1', [
+      { providerAccountUid: 'uid-1', accountId: 'acc-1' },
+    ])
   })
 
   it('offers a reconnect when the access turns out to have ended', async () => {
@@ -110,21 +110,21 @@ describe('SettingsBankConnectionsCard connection actions', () => {
 
   it('can reconnect again after the browser restores the page left for the bank', async () => {
     // Only the fragment changes, because jsdom cannot leave the page.
-    vi.mocked(reconnectConnection).mockResolvedValue({ authUrl: '#bank' })
+    vi.mocked(initiateReconnect).mockResolvedValue('#bank')
     const card = await mountCard()
 
     await click(buttonIn(card, 'Reconnect'))
     await click(buttonIn(card, 'Reconnect'))
-    expect(reconnectConnection).toHaveBeenCalledOnce()
+    expect(initiateReconnect).toHaveBeenCalledOnce()
 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     await flushPromises()
     await click(buttonIn(card, 'Reconnect'))
-    expect(reconnectConnection).toHaveBeenCalledTimes(2)
+    expect(initiateReconnect).toHaveBeenCalledTimes(2)
   })
 
   it('replaces an older card error with the disconnect failure, then with a failed reload', async () => {
-    vi.mocked(reconnectConnection).mockRejectedValue(httpError('Reconnect refused'))
+    vi.mocked(initiateReconnect).mockRejectedValue(httpError('Reconnect refused'))
     vi.mocked(disconnectConnection).mockRejectedValueOnce(httpError('Disconnect refused'))
     const card = await mountCard()
 

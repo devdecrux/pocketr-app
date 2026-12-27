@@ -1,9 +1,8 @@
 package com.decrux.pocketr.api.services.banking
 
 import com.decrux.pocketr.api.entities.db.auth.User
-import com.decrux.pocketr.api.entities.dtos.ApproveInboxItemsDto
+import com.decrux.pocketr.api.entities.dtos.AssignInboxItemDto
 import com.decrux.pocketr.api.entities.dtos.InboxItemDto
-import com.decrux.pocketr.api.entities.dtos.InboxItemIdsDto
 import com.decrux.pocketr.api.entities.dtos.LinkInboxItemDto
 import com.decrux.pocketr.api.entities.dtos.PagedDto
 import java.util.UUID
@@ -22,7 +21,7 @@ interface ManageImportInbox {
 
     /** Posts up to 100 drafts, all or nothing. Duplicate ids are a bad request. */
     fun approve(
-        dto: ApproveInboxItemsDto,
+        items: List<AssignInboxItemDto>,
         user: User,
     )
 
@@ -38,7 +37,7 @@ interface ManageImportInbox {
      * when its date range covers it.
      */
     fun reject(
-        dto: InboxItemIdsDto,
+        ids: List<UUID>,
         user: User,
     )
 }

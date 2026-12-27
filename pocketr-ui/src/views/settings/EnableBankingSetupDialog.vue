@@ -14,7 +14,7 @@ import AppFormOverlay from '@/components/overlays/AppFormOverlay.vue'
 import { ACTION_BUTTON_WIDE_CLASS } from '@/styles/button'
 import type { BankProvider } from '@/types/banking'
 import { APP_ICONS } from '@/utils/appearance/appIcons'
-import { ENABLE_BANKING } from '@/views/banking/bankProviders'
+import { useBankProviderLabels } from '@/views/banking/bankProviders'
 import {
   buildSaveRequest,
   defaultRedirectUrl,
@@ -33,6 +33,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { providerName } = useBankProviderLabels()
+
+const appRedirectUrl = defaultRedirectUrl(window.location.origin)
 
 const applicationId = ref('')
 const redirectUrl = ref('')
@@ -43,19 +46,22 @@ const isSaving = ref(false)
 const isRemoving = ref(false)
 const isRemoveConfirmOpen = ref(false)
 
+const name = computed(() => providerName(props.provider.provider))
 const isConfigured = computed(() => props.provider.configured)
 const hasKey = computed(() => isConfigured.value || pickedKeyFile.value !== null)
 const keyActionLabel = computed(() =>
   t(
     hasKey.value
-      ? 'views.settings.banking.enableBanking.replaceKey'
-      : 'views.settings.banking.enableBanking.chooseKey',
+      ? 'views.settings.banking.providers.ENABLE_BANKING.setup.replaceKey'
+      : 'views.settings.banking.providers.ENABLE_BANKING.setup.chooseKey',
   ),
 )
 // Only a file name or "Key uploaded" is ever shown; the key content never is.
 const keyFieldText = computed(() => {
   if (pickedKeyFile.value) return pickedKeyFile.value.name
-  return isConfigured.value ? t('views.settings.banking.enableBanking.keyUploaded') : ''
+  return isConfigured.value
+    ? t('views.settings.banking.providers.ENABLE_BANKING.setup.keyUploaded')
+    : ''
 })
 const isBusy = computed(() => isSaving.value || isRemoving.value)
 const isDirty = computed(
@@ -80,8 +86,7 @@ watch(
     pickedKeyFile.value = null
     if (!isOpen) return
     applicationId.value = props.provider.settings.applicationId ?? ''
-    redirectUrl.value =
-      props.provider.settings.redirectUrl ?? defaultRedirectUrl(window.location.origin)
+    redirectUrl.value = props.provider.settings.redirectUrl ?? appRedirectUrl
     error.value = ''
   },
   { immediate: true },
@@ -96,7 +101,7 @@ function onOpenChange(next: boolean): void {
 function onKeyPicked(file: File | null | undefined): void {
   error.value = ''
   if (file && file.size > MAX_PRIVATE_KEY_BYTES) {
-    error.value = t('views.settings.banking.enableBanking.keyTooLarge')
+    error.value = t('views.settings.banking.providers.ENABLE_BANKING.setup.keyTooLarge')
     return
   }
   pickedKeyFile.value = file ?? null
@@ -112,11 +117,11 @@ async function save(): Promise<void> {
     try {
       keyPem = (await pickedKeyFile.value?.text()) ?? null
     } catch {
-      error.value = t('views.settings.banking.enableBanking.keyUnreadable')
+      error.value = t('views.settings.banking.providers.ENABLE_BANKING.setup.keyUnreadable')
       return
     }
     await saveProvider(
-      ENABLE_BANKING,
+      props.provider.provider,
       buildSaveRequest(
         { applicationId: applicationId.value, redirectUrl: redirectUrl.value },
         keyPem,
@@ -136,7 +141,7 @@ async function remove(): Promise<void> {
   isRemoving.value = true
   error.value = ''
   try {
-    await deleteProvider(ENABLE_BANKING)
+    await deleteProvider(props.provider.provider)
     open.value = false
     emit('changed')
   } catch (caught: unknown) {
@@ -151,18 +156,23 @@ async function remove(): Promise<void> {
 <template>
   <AppFormOverlay
     :open="open"
-    :title="t('views.settings.banking.enableBanking.title')"
-    :description="t('views.settings.banking.enableBanking.description')"
+    :title="t('views.settings.banking.providerSetup.title', { provider: name })"
+    :description="t('views.settings.banking.providers.ENABLE_BANKING.setup.description')"
     :form-id="FORM_ID"
     :submit-label="t('common.actions.save')"
     @update:open="onOpenChange"
   >
     <form :id="FORM_ID" novalidate class="flex flex-col gap-4" @submit.prevent="save">
       <FormMessage v-if="error" tone="error" :message="error" />
+      <FormMessage
+        v-if="!appRedirectUrl"
+        tone="warning"
+        :message="t('views.settings.banking.providerSetup.httpsRequired', { provider: name })"
+      />
 
       <UFormField
         name="applicationId"
-        :label="t('views.settings.banking.enableBanking.applicationId')"
+        :label="t('views.settings.banking.providers.ENABLE_BANKING.setup.applicationId')"
         for="enable-banking-application-id"
       >
         <UInput
@@ -177,8 +187,8 @@ async function remove(): Promise<void> {
 
       <UFormField
         name="redirectUrl"
-        :label="t('views.settings.banking.enableBanking.redirectUrl')"
-        :hint="t('views.settings.banking.enableBanking.redirectUrlHint')"
+        :label="t('views.settings.banking.providerSetup.redirectUrl')"
+        :hint="t('views.settings.banking.providerSetup.redirectUrlHint', { provider: name })"
         for="enable-banking-redirect-url"
       >
         <UInput
@@ -206,8 +216,8 @@ async function remove(): Promise<void> {
       >
         <UFormField
           name="privateKey"
-          :label="t('views.settings.banking.enableBanking.privateKey')"
-          :help="t('views.settings.banking.enableBanking.privateKeyHelp')"
+          :label="t('views.settings.banking.providers.ENABLE_BANKING.setup.privateKey')"
+          :help="t('views.settings.banking.providers.ENABLE_BANKING.setup.privateKeyHelp')"
           for="enable-banking-private-key"
         >
           <div class="flex items-center gap-2">
@@ -218,20 +228,24 @@ async function remove(): Promise<void> {
               size="lg"
               class="min-w-0 flex-1"
               :icon="APP_ICONS.key"
-              :placeholder="t('views.settings.banking.enableBanking.noKeyChosen')"
+              :placeholder="t('views.settings.banking.providers.ENABLE_BANKING.setup.noKeyChosen')"
               :disabled="isBusy"
               :ui="{ trailing: 'pe-1' }"
               data-test="bank-key-field"
             >
               <template v-if="pickedKeyFile" #trailing>
-                <UTooltip :text="t('views.settings.banking.enableBanking.removeKey')">
+                <UTooltip
+                  :text="t('views.settings.banking.providers.ENABLE_BANKING.setup.removeKey')"
+                >
                   <UButton
                     type="button"
                     size="sm"
                     color="error"
                     variant="link"
                     :icon="APP_ICONS.close"
-                    :aria-label="t('views.settings.banking.enableBanking.removeKey')"
+                    :aria-label="
+                      t('views.settings.banking.providers.ENABLE_BANKING.setup.removeKey')
+                    "
                     :disabled="isBusy"
                     data-test="bank-key-clear"
                     @click="onKeyPicked(null)"
@@ -265,7 +279,7 @@ async function remove(): Promise<void> {
         color="error"
         variant="outline"
         :icon="APP_ICONS.remove"
-        :label="t('views.settings.banking.enableBanking.remove')"
+        :label="t('views.settings.banking.providerSetup.remove')"
         :disabled="isBusy"
         :class="[ACTION_BUTTON_WIDE_CLASS, 'max-lg:order-last lg:me-auto']"
         @click="isRemoveConfirmOpen = true"
@@ -293,12 +307,14 @@ async function remove(): Promise<void> {
 
   <AppConfirmDialog
     v-model:open="isRemoveConfirmOpen"
-    :title="t('views.settings.banking.enableBanking.removeConfirmTitle')"
-    :description="t('views.settings.banking.enableBanking.removeConfirmDescription')"
+    :title="t('views.settings.banking.providerSetup.removeConfirmTitle', { provider: name })"
+    :description="
+      t('views.settings.banking.providerSetup.removeConfirmDescription', { provider: name })
+    "
     :confirm-label="
       isRemoving
-        ? t('views.settings.banking.enableBanking.removing')
-        : t('views.settings.banking.enableBanking.remove')
+        ? t('views.settings.banking.providerSetup.removing')
+        : t('views.settings.banking.providerSetup.remove')
     "
     :loading="isRemoving"
     @confirm="remove()"

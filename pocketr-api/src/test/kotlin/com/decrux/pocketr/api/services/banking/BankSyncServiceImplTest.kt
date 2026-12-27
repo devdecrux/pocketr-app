@@ -4,6 +4,7 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.banking.BankTxnSyncLog
 import com.decrux.pocketr.api.entities.db.banking.BankTxnSyncLogReason
 import com.decrux.pocketr.api.entities.db.ledger.Account
@@ -37,7 +38,6 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.Mockito.mock
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
-import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -60,9 +60,8 @@ class BankSyncServiceImplTest {
     private val bankAccounts = mutableListOf<BankAccount>()
     private val inserted = mutableListOf<InsertedRow>()
     private val logged = mutableListOf<BankTxnSyncLog>()
-    private val credentialsByOwnerAndProvider = mutableMapOf<Pair<Long, String>, BankProviderCredentials>()
-    private val provider = FakeProvider("ENABLE_BANKING")
-    private val otherProvider = FakeProvider("OTHER")
+    private val credentialsByOwner = mutableMapOf<Long, BankProviderCredentials>()
+    private val provider = FakeProvider()
     private lateinit var service: BankSyncServiceImpl
 
     @BeforeEach
@@ -107,7 +106,7 @@ class BankSyncServiceImplTest {
         val txnRepository =
             mock(BankImportedTxnRepository::class.java) { call ->
                 when (call.method.name) {
-                    "insertIfUnknown" -> {
+                    "insertIfNew" -> {
                         val args = call.arguments
                         inserted.add(
                             InsertedRow(
@@ -136,7 +135,7 @@ class BankSyncServiceImplTest {
         val credentialsRepository =
             mock(BankProviderCredentialsRepository::class.java) { call ->
                 if (call.method.name == "findByOwnerUserIdAndProvider") {
-                    credentialsByOwnerAndProvider[(call.arguments[0] as Long) to (call.arguments[1] as String)]
+                    credentialsByOwner[call.arguments[0] as Long]
                 } else {
                     null
                 }
@@ -145,12 +144,11 @@ class BankSyncServiceImplTest {
             mock(PlatformTransactionManager::class.java) { call ->
                 if (call.method.name == "getTransaction") SimpleTransactionStatus() else null
             }
-        saveSettings(1L, "ENABLE_BANKING", "app-1")
-        saveSettings(2L, "ENABLE_BANKING", "app-2")
-        saveSettings(1L, "OTHER", "other-1")
+        saveSettings(1L, """{"applicationId":"app-1"}""")
+        saveSettings(2L, """{"applicationId":"app-2"}""")
         service =
             BankSyncServiceImpl(
-                BankProviders(listOf(provider, otherProvider), credentialsRepository),
+                BankProviders(listOf(provider), credentialsRepository),
                 connectionRepository,
                 accountRepository,
                 txnRepository,
@@ -163,11 +161,9 @@ class BankSyncServiceImplTest {
 
     private fun saveSettings(
         owner: Long,
-        providerId: String,
-        applicationId: String,
+        settings: String,
     ) {
-        credentialsByOwnerAndProvider[owner to providerId] =
-            BankProviderCredentials(owner, providerId, jacksonObjectMapper().writeValueAsString(mapOf("applicationId" to applicationId)))
+        credentialsByOwner[owner] = BankProviderCredentials(owner, BankProviderId.ENABLE_BANKING, settings)
     }
 
     @ParameterizedTest(name = "at {0} it asks for {1}")
@@ -237,21 +233,17 @@ class BankSyncServiceImplTest {
     }
 
     @Test
-    @DisplayName("each connection syncs through its own provider with its owner's settings; no settings means skipped")
-    fun usesOwnerSettingsOfTheConnectionProvider() {
+    @DisplayName("each connection syncs with its owner's settings; no settings means skipped")
+    fun usesOwnerSettings() {
         bankAccount(connection(owner = 1L), "uid-1", eur)
         bankAccount(connection(owner = 2L), "uid-2", eur)
         bankAccount(connection(owner = 3L), "uid-3", eur)
-        bankAccount(connection(owner = 1L, providerId = "OTHER"), "uid-other", eur)
-        bankAccount(connection(owner = 2L, providerId = "OTHER"), "uid-other-unset", eur)
 
         service.syncAll(day)
 
         assertEquals(setOf("uid-1", "uid-2"), provider.calls.keys)
         assertEquals(mapOf("applicationId" to "app-1"), provider.calls.getValue("uid-1").settings)
         assertEquals(mapOf("applicationId" to "app-2"), provider.calls.getValue("uid-2").settings)
-        assertEquals(setOf("uid-other"), otherProvider.calls.keys)
-        assertEquals(mapOf("applicationId" to "other-1"), otherProvider.calls.getValue("uid-other").settings)
     }
 
     @Test
@@ -340,9 +332,6 @@ class BankSyncServiceImplTest {
     @Test
     @DisplayName("Sync now names each bank that failed once, and still syncs the other banks and accounts")
     fun syncUserNamesTheFailedBanks() {
-        credentialsByOwnerAndProvider[1L to "OTHER"] = BankProviderCredentials(1L, "OTHER", "not json")
-        bankAccount(connection(owner = 1L, providerId = "OTHER", bankName = "Corrupt"), "uid-corrupt", eur)
-        bankAccount(connection(owner = 1L, providerId = "UNKNOWN", bankName = "No provider"), "uid-unknown", eur)
         repeat(2) { index ->
             val partlyFailing = connection(owner = 1L, bankName = "Partly failing")
             bankAccount(partlyFailing, "uid-fails-$index", eur)
@@ -353,8 +342,11 @@ class BankSyncServiceImplTest {
 
         val result = syncAsUser(dateFrom = day, dateTo = today)
 
-        assertEquals(listOf("Corrupt", "No provider", "Partly failing"), result.failedBanks)
+        assertEquals(listOf("Partly failing"), result.failedBanks)
         assertEquals(setOf("uid-fails-0", "uid-ok-0", "uid-fails-1", "uid-ok-1", "uid-healthy"), provider.calls.keys)
+
+        saveSettings(1L, "not json")
+        assertEquals(listOf("Partly failing", "Healthy"), syncAsUser(dateFrom = day, dateTo = today).failedBanks)
     }
 
     @Test
@@ -450,13 +442,12 @@ class BankSyncServiceImplTest {
     private fun connection(
         owner: Long,
         validUntil: Instant = now.plus(30, ChronoUnit.DAYS),
-        providerId: String = "ENABLE_BANKING",
         bankName: String = "Bank",
     ): BankConnection =
         BankConnection(
             id = UUID.randomUUID(),
             owner = User(userId = owner),
-            provider = providerId,
+            provider = BankProviderId.ENABLE_BANKING,
             bankName = bankName,
             validUntil = validUntil,
         ).also { connections.add(it) }
@@ -493,9 +484,8 @@ class BankSyncServiceImplTest {
         val psu: PsuHeaders?,
     )
 
-    private class FakeProvider(
-        override val id: String,
-    ) : BankDataProvider {
+    private class FakeProvider : BankDataProvider {
+        override val id = BankProviderId.ENABLE_BANKING
         val calls = linkedMapOf<String, FetchCall>()
         val failures = mutableMapOf<String, BankProviderException>()
         val transactions = mutableMapOf<String, List<ProviderTransaction>>()
@@ -523,18 +513,16 @@ class BankSyncServiceImplTest {
             update: Map<String, String?>,
         ): Map<String, String> = error("unused")
 
-        override fun publicSettings(settings: Map<String, String>): Map<String, String> = error("unused")
+        override fun settingsWithoutSecrets(settings: Map<String, String>): Map<String, String> = error("unused")
 
         override fun redirectUrl(settings: Map<String, String>): String = error("unused")
-
-        override fun listCountries(settings: Map<String, String>): List<String> = error("unused")
 
         override fun listBanks(
             settings: Map<String, String>,
             country: String,
         ): List<ProviderBank> = error("unused")
 
-        override fun startAuthorization(
+        override fun initiateAuthorization(
             settings: Map<String, String>,
             bankName: String,
             bankCountry: String,

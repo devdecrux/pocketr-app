@@ -1,5 +1,6 @@
 package com.decrux.pocketr.api.services.banking.provider.enablebanking
 
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.services.banking.provider.BankDataProvider
 import com.decrux.pocketr.api.services.banking.provider.BankProviderErrorCode
 import com.decrux.pocketr.api.services.banking.provider.BankProviderException
@@ -9,7 +10,6 @@ import com.decrux.pocketr.api.services.banking.provider.ProviderBank
 import com.decrux.pocketr.api.services.banking.provider.ProviderSession
 import com.decrux.pocketr.api.services.banking.provider.ProviderTransaction
 import com.decrux.pocketr.api.services.banking.provider.PsuHeaders
-import com.decrux.pocketr.api.services.banking.provider.enablebanking.EnableBankingClient.Companion.COUNTRIES_TTL
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpHeaders
@@ -28,7 +28,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Enable Banking (https://enablebanking.com/docs/api/reference/) implementation of [BankDataProvider].
@@ -57,66 +56,36 @@ class EnableBankingClient(
     private val errorMapper = jacksonObjectMapper()
     private val enableBankingSettings = EnableBankingSettings(jwtSigner)
 
-    /** Country lists by application id: the full bank list behind them is large and changes rarely. */
-    private val countriesCache = ConcurrentHashMap<String, CachedCountries>()
-
-    override val id = PROVIDER_ID
+    override val id = BankProviderId.ENABLE_BANKING
 
     override fun mergeSettings(
         stored: Map<String, String>?,
         update: Map<String, String?>,
     ) = enableBankingSettings.merge(stored, update)
 
-    override fun publicSettings(settings: Map<String, String>) = enableBankingSettings.publicView(settings)
+    override fun settingsWithoutSecrets(settings: Map<String, String>) = enableBankingSettings.settingsWithoutSecrets(settings)
 
     override fun redirectUrl(settings: Map<String, String>) = requiredSetting(settings, EnableBankingSettings.REDIRECT_URL)
-
-    /**
-     * The countries are the distinct countries of all personal banks available to the application (`GET /aspsps`
-     * without a country), so they follow Enable Banking's coverage without a list in Pocketr. Cached per application id for
-     * [COUNTRIES_TTL].
-     */
-    override fun listCountries(settings: Map<String, String>): List<String> {
-        val applicationId = requiredSetting(settings, EnableBankingSettings.APPLICATION_ID)
-        val now = Instant.now()
-        countriesCache[applicationId]?.takeIf { now.isBefore(it.expiresAt) }?.let { return it.codes }
-        val codes =
-            fetchASPSPs(settings)
-                .mapNotNull {
-                    it.country
-                        ?.trim()
-                        ?.uppercase()
-                        ?.takeIf(String::isNotEmpty)
-                }.distinct()
-                .sorted()
-        // An empty answer is not cached, so a passing provider hiccup does not hide every country for a day.
-        if (codes.isNotEmpty()) countriesCache[applicationId] = CachedCountries(codes, now.plus(COUNTRIES_TTL))
-        return codes
-    }
 
     override fun listBanks(
         settings: Map<String, String>,
         country: String,
-    ): List<ProviderBank> = fetchASPSPs(settings, country).mapNotNull(EnableBankingMapper::toBank)
-
-    /** The banks of one [country], or of all countries when it is null. */
-    private fun fetchASPSPs(
-        settings: Map<String, String>,
-        country: String? = null,
-    ): List<EBASPSP> =
+    ): List<ProviderBank> =
         call {
             restClient
                 .get()
                 .uri { builder ->
-                    builder.path("/aspsps").queryParam("psu_type", PERSONAL_PSU_TYPE)
-                    if (country != null) builder.queryParam("country", country)
-                    builder.build()
+                    builder
+                        .path("/aspsps")
+                        .queryParam("psu_type", PERSONAL_PSU_TYPE)
+                        .queryParam("country", country)
+                        .build()
                 }.headers { authorize(it, settings) }
                 .retrieve()
                 .body<EBASPSPsResponse>()
-        }?.aspsps.orEmpty()
+        }?.aspsps.orEmpty().mapNotNull(EnableBankingMapper::toBank)
 
-    override fun startAuthorization(
+    override fun initiateAuthorization(
         settings: Map<String, String>,
         bankName: String,
         bankCountry: String,
@@ -353,7 +322,6 @@ class EnableBankingClient(
 
     companion object {
         private const val AUTHORIZED_STATUS = "AUTHORIZED"
-        const val PROVIDER_ID = "ENABLE_BANKING"
         private val logger = LoggerFactory.getLogger(EnableBankingClient::class.java)
         private val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(5)
         private val READ_TIMEOUT: Duration = Duration.ofSeconds(15)
@@ -361,11 +329,5 @@ class EnableBankingClient(
         private const val BOOKED_STATUS = "BOOK"
         private const val MAX_PAGES = 200
         private const val MAX_LOGGED_ERROR_LENGTH = 500
-        private val COUNTRIES_TTL: Duration = Duration.ofHours(24)
     }
-
-    private data class CachedCountries(
-        val codes: List<String>,
-        val expiresAt: Instant,
-    )
 }

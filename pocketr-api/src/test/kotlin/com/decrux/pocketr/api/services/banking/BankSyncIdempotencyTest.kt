@@ -70,7 +70,7 @@ class BankSyncIdempotencyTest
             externalRef: String,
             amountMinor: Long,
         ): Int =
-            bankImportedTxnRepository.insertIfUnknown(
+            bankImportedTxnRepository.insertIfNew(
                 UUID.randomUUID(),
                 requireNotNull(bank.id),
                 externalRef,

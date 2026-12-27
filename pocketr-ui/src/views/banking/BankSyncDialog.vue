@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Sync now: asks for the days to fetch, by default yesterday only, and syncs all of the user's banks.
- * Stays open with a message when any of them failed or a payment could not be imported.
+ * Stays open with a message when any of them failed or a transaction could not be imported.
  */
 import { parseDate } from '@internationalized/date'
 import { computed, ref } from 'vue'

@@ -1,20 +1,19 @@
 import { api } from '@/api/http'
 import type {
-  ApproveInboxItemsRequest,
+  AssignInboxItem,
   Bank,
   BankAccountChoices,
-  BankAuthUrl,
   BankCallbackRequest,
   BankConnection,
   BankProvider,
+  BankProviderId,
   BankSyncLogEntry,
   BankSyncResult,
   InboxItem,
-  InboxItemIdsRequest,
+  InitiateBankConnectionRequest,
   LinkInboxItemRequest,
-  PairBankAccountsRequest,
+  PairBankAccount,
   SaveBankProviderRequest,
-  StartBankConnectionRequest,
   SyncBankAccountsRequest,
 } from '@/types/banking'
 import type { PagedResponse } from '@/types/ledger'
@@ -35,7 +34,7 @@ export function listProviders(): Promise<BankProvider[]> {
 }
 
 export function saveProvider(
-  provider: string,
+  provider: BankProviderId,
   req: SaveBankProviderRequest,
 ): Promise<BankProvider> {
   return api
@@ -43,20 +42,13 @@ export function saveProvider(
     .json<BankProvider>()
 }
 
-export function deleteProvider(provider: string): Promise<void> {
+export function deleteProvider(provider: BankProviderId): Promise<void> {
   return api
     .delete(`${BASE}/providers/${provider}`, { timeout: PROVIDER_TIMEOUT_MS })
     .then(() => undefined)
 }
 
-/** ISO 3166 codes of the countries the provider has banks in. */
-export function listBankCountries(provider: string): Promise<string[]> {
-  return api
-    .get(`${BASE}/countries`, { searchParams: { provider }, timeout: PROVIDER_TIMEOUT_MS })
-    .json<string[]>()
-}
-
-export function listBanks(provider: string, country: string): Promise<Bank[]> {
+export function listBanks(provider: BankProviderId, country: string): Promise<Bank[]> {
   return api
     .get(`${BASE}/banks`, { searchParams: { provider, country }, timeout: PROVIDER_TIMEOUT_MS })
     .json<Bank[]>()
@@ -66,16 +58,14 @@ export function listConnections(): Promise<BankConnection[]> {
   return api.get(`${BASE}/connections`).json<BankConnection[]>()
 }
 
-export function startConnection(req: StartBankConnectionRequest): Promise<BankAuthUrl> {
-  return api
-    .post(`${BASE}/connections`, { json: req, timeout: PROVIDER_TIMEOUT_MS })
-    .json<BankAuthUrl>()
+/** Returns the URL of the bank's login page. */
+export function initiateConnection(req: InitiateBankConnectionRequest): Promise<string> {
+  return api.post(`${BASE}/connections`, { json: req, timeout: PROVIDER_TIMEOUT_MS }).text()
 }
 
-export function reconnectConnection(id: string): Promise<BankAuthUrl> {
-  return api
-    .post(`${BASE}/connections/${id}/reconnect`, { timeout: PROVIDER_TIMEOUT_MS })
-    .json<BankAuthUrl>()
+/** Returns the URL of the bank's login page. */
+export function initiateReconnect(id: string): Promise<string> {
+  return api.post(`${BASE}/connections/${id}/reconnect`, { timeout: PROVIDER_TIMEOUT_MS }).text()
 }
 
 export function completeCallback(req: BankCallbackRequest): Promise<BankAccountChoices> {
@@ -91,9 +81,10 @@ export function listBankAccounts(id: string): Promise<BankAccountChoices> {
     .json<BankAccountChoices>()
 }
 
-export function pairAccounts(id: string, req: PairBankAccountsRequest): Promise<BankConnection> {
+/** Replaces the pairings of the connection: bank accounts left out are no longer imported. */
+export function pairAccounts(id: string, accounts: PairBankAccount[]): Promise<BankConnection> {
   return api
-    .patch(`${BASE}/connections/${id}/accounts`, { json: req, timeout: PROVIDER_TIMEOUT_MS })
+    .patch(`${BASE}/connections/${id}/accounts`, { json: accounts, timeout: PROVIDER_TIMEOUT_MS })
     .json<BankConnection>()
 }
 
@@ -127,8 +118,8 @@ export function listInbox(page: number, size: number): Promise<PagedResponse<Inb
     .json<PagedResponse<InboxItem>>()
 }
 
-export function approveInboxItems(req: ApproveInboxItemsRequest): Promise<void> {
-  return api.post(`${BASE}/inbox/approve`, { json: req }).then(() => undefined)
+export function approveInboxItems(items: AssignInboxItem[]): Promise<void> {
+  return api.post(`${BASE}/inbox/approve`, { json: items }).then(() => undefined)
 }
 
 export function linkInboxItem(id: string, req: LinkInboxItemRequest): Promise<void> {
@@ -136,6 +127,6 @@ export function linkInboxItem(id: string, req: LinkInboxItemRequest): Promise<vo
 }
 
 /** Deletes the drafts; a later sync whose range covers a rejected bank transaction brings it back. */
-export function rejectInboxItems(req: InboxItemIdsRequest): Promise<void> {
-  return api.post(`${BASE}/inbox/reject`, { json: req }).then(() => undefined)
+export function rejectInboxItems(ids: string[]): Promise<void> {
+  return api.post(`${BASE}/inbox/reject`, { json: ids }).then(() => undefined)
 }

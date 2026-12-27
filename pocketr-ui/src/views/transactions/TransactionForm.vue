@@ -165,11 +165,17 @@ const wideFieldClass = 'lg:col-span-2'
                 :placeholder="t('views.transactions.formHints.selectIncomeAccount')"
               />
             </UFormField>
+            <UFormField :label="t('common.fields.category')" :for="fieldId('income-category')">
+              <AppSelect
+                :id="fieldId('income-category')"
+                v-model="income.category"
+                v-bind="categorySelect(t('views.transactions.formHints.noCategory'))"
+              />
+            </UFormField>
             <TransactionDescriptionField
               v-model="income.description"
               :id="fieldId('income-description')"
               :placeholder="t('views.transactions.formHints.incomeSource')"
-              :class="wideFieldClass"
             />
           </template>
 

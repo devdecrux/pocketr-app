@@ -9,7 +9,7 @@ import java.util.UUID
 @Repository
 interface BankAccountRepository : JpaRepository<BankAccount, UUID> {
     /** Sync and the connection listing read these associations of every row; fetching them here avoids N+1 selects. */
-    @EntityGraph(attributePaths = ["connection", "connection.owner", "account", "account.currency"])
+    @EntityGraph(attributePaths = ["connection", "account", "account.currency"])
     fun findAllByConnectionIdIn(connectionIds: Collection<UUID>): List<BankAccount>
 
     fun findByAccountId(accountId: UUID): BankAccount?

@@ -2,6 +2,7 @@ package com.decrux.pocketr.api.services.banking
 
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.repositories.BankProviderCredentialsRepository
 import com.decrux.pocketr.api.services.banking.provider.BankDataProvider
@@ -22,20 +23,20 @@ class BankProviders(
 
     fun all(): List<BankDataProvider> = providersById.values.sortedBy { it.id }
 
-    fun get(id: String): BankDataProvider = providersById[id] ?: throw BadRequestException("Unknown bank provider")
+    fun get(id: BankProviderId): BankDataProvider = providersById.getValue(id)
 
     fun settingsOf(
         userId: Long,
-        provider: String,
+        provider: BankProviderId,
     ): Map<String, String>? =
         credentialsRepository
             .findByOwnerUserIdAndProvider(userId, provider)
             ?.let { mapper.readValue<Map<String, String>>(it.settings) }
 
-    /** The provider with the user's settings. Throws a 400 when it is unknown or not set up. */
+    /** The provider with the user's settings. Throws a 400 when it is not set up. */
     fun getWithSettings(
         userId: Long,
-        provider: String,
+        provider: BankProviderId,
     ): Pair<BankDataProvider, Map<String, String>> =
         get(provider) to (settingsOf(userId, provider) ?: throw BadRequestException("Bank sync is not set up"))
 
@@ -56,7 +57,7 @@ class BankProviders(
 
     fun save(
         userId: Long,
-        provider: String,
+        provider: BankProviderId,
         settings: Map<String, String>,
     ) {
         credentialsRepository.save(
@@ -66,7 +67,7 @@ class BankProviders(
 
     fun delete(
         userId: Long,
-        provider: String,
+        provider: BankProviderId,
     ) {
         credentialsRepository.findByOwnerUserIdAndProvider(userId, provider)?.let(credentialsRepository::delete)
     }

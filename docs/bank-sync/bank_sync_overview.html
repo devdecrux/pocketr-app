@@ -154,7 +154,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
 <div class="answer">
   <h3>Guessing categories: manual first, AI later. Agreed.</h3>
   <ul>
-    <li>No guessing logic in this round. You choose the counter-account and the category for each row. Bulk select makes this quick when ten coffee payments arrive at once.</li>
+    <li>No guessing logic in this round. You choose the counter-account and the category for each row. Bulk select makes this quick when ten coffee transactions arrive at once.</li>
     <li>The only automatic hint is <b>duplicate detection</b>. When you already typed a transaction by hand, the Inbox offers to link it instead of creating a second one. It is one database query, not a guess.</li>
     <li>Later, an AI agent fills the same two fields you fill today. Once it is reliable, the Inbox can post automatically, and anything it gets wrong you fix with the new <b>Edit</b>.</li>
   </ul>
@@ -237,7 +237,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   </div>
   <figure>
     <div class="scroll">
-    <svg class="dg" viewBox="0 0 920 320" role="img" aria-label="Your bank gives consent to Enable Banking. Pocketr talks to Enable Banking through a provider seam, syncs booked transactions into your Inbox, and you decide what gets posted to the ledger.">
+    <svg class="dg" viewBox="0 0 920 320" role="img" aria-label="Your bank gives consent to Enable Banking. Pocketr talks to Enable Banking through a provider interface, syncs booked transactions into your Inbox, and you decide what gets posted to the ledger.">
       <defs>
         <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
         <marker id="a1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -254,7 +254,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
       <text class="s" x="270" y="157" text-anchor="middle">login, consent, data</text>
 
       <rect class="box" x="410" y="110" width="130" height="64" rx="8"/>
-      <text class="t" x="475" y="138" text-anchor="middle">Provider seam</text>
+      <text class="t" x="475" y="138" text-anchor="middle">Provider interface</text>
       <text class="s m" x="475" y="157" text-anchor="middle">BankDataProvider</text>
 
       <rect class="box" x="590" y="110" width="120" height="64" rx="8"/>
@@ -302,7 +302,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
       <path class="ln dash" d="M340,281 L444,176" marker-end="url(#a1)"/>
     </svg>
     </div>
-    <figcaption>Enable Banking handles the hard parts: the bank login, the consent and the bank API differences. Pocketr keeps only what it needs to post a transaction and to show you the payments it could not import. Each user sets up their own provider app in Settings, so the seam works with that user's own settings. The provider seam is a single interface (<code>BankDataProvider</code>), so an Asia or USA provider can be added later with one new implementation and one new setup dialog, without touching Sync, the Inbox or the ledger.</figcaption>
+    <figcaption>Enable Banking handles the hard parts: the bank login, the consent and the bank API differences. Pocketr keeps only what it needs to post a transaction and to show you the transactions it could not import. Each user sets up their own provider app in Settings, so the provider interface (<code>BankDataProvider</code>) works with that user's own settings. An Asia or USA provider can be added later. It needs a new implementation, its id in <code>BankProviderId</code> on both sides (backend and UI), a setup dialog, and its countries and texts. The interface may need changes when a provider's login differs from a redirect that comes back with <code>code</code> and <code>state</code>. Sync, the Inbox and the ledger do not depend on the provider.</figcaption>
   </figure>
 </section>
 
@@ -314,7 +314,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   </div>
   <div class="card">
     <h3>First, set up your provider</h3>
-    <p>In Settings, the <b>Bank sync</b> card lists the providers Pocketr supports. <b>Set up</b> opens that provider's dialog. For Enable Banking you enter the application id of your own Enable Banking app, upload its private key (<code>.pem</code>, PKCS#8) and check the redirect URL, which is prefilled with your Pocketr address plus <code>/banking/callback</code>. The key is stored on the server and is never shown back. Only then can you press <b>Connect a bank</b>.</p>
+    <p>In Settings, the <b>Bank sync</b> card lists the providers Pocketr supports. <b>Set up</b> opens that provider's dialog. For Enable Banking you enter the application id of your own Enable Banking app, upload its private key (<code>.pem</code>, PKCS#8) and check the redirect URL, which is prefilled with your Pocketr address plus <code>/banking/callback</code>. Enable Banking needs HTTPS, so open Pocketr over <code>https://</code>, also on localhost. The key is stored on the server and is never shown back. Only then can you press <b>Connect a bank</b>.</p>
     <p>Changing the setup never deletes your connections. If Enable Banking no longer accepts one after a new application id or key, it shows <b>Reconnect</b>. Removing the provider deletes its connections, while your imports, sync log and ledger transactions stay. The dialog asks you to confirm that first.</p>
   </div>
   <figure>
@@ -357,11 +357,11 @@ dl.gloss dd { margin: 0; color: var(--muted); }
       <text class="lbl" x="470" y="424" text-anchor="middle">9. session + your accounts</text>
     </svg>
     </div>
-    <figcaption>The <code>state</code> lives in your Pocketr login session. It must match in step 7 and works only once. After step 9, each bank account gets its own Pocketr counterpart: a new asset account (the default), an existing unlinked asset or credit-card (liability) account in the same currency, or <b>Don't import</b> to skip that bank account. Pairing imports nothing: the first transactions arrive with the next nightly sync, or when you press <b>Sync now</b>. When the consent expires, <b>Reconnect</b> repeats steps 1–9. Your account choices are kept. You can also skip the choice after step 9, and add or remove accounts any time later with <b>Accounts</b> in Settings, without signing in at the bank again.</figcaption>
+    <figcaption>The <code>state</code> lives in your Pocketr login session. It must match in step 7 and works only once. After step 9, each bank account gets its own Pocketr counterpart: a new asset account (the default, with a suggested name that ends with the last four digits of the IBAN), an existing unlinked asset or credit-card (liability) account in the same currency, or <b>Don't import</b> to skip that bank account. Pairing imports nothing: the first transactions arrive with the next nightly sync, or when you press <b>Sync now</b>. When the consent expires, <b>Reconnect</b> repeats steps 1–9. Your account choices are kept. You can also skip the choice after step 9, and add or remove accounts any time later with <b>Accounts</b> in Settings, without signing in at the bank again.</figcaption>
   </figure>
   <div class="card">
     <h3>The bank picker</h3>
-    <p>Pocketr shows a simple country and bank dropdown, filled from the provider's bank list. Enable Banking needs the chosen bank in its <code>POST /auth</code> call and has no hosted picker. It does offer a picker script, but that would run third-party code inside your logged-in Pocketr page, so it is not used. A plain dropdown avoids that, and it needs no new dependency. The dialog asks for the provider first only when you have set up more than one.</p>
+    <p>Pocketr shows a simple country and bank dropdown. The countries are a fixed list in Pocketr for each provider (30 for Enable Banking), and the banks come from the provider. Enable Banking needs the chosen bank in its <code>POST /auth</code> call and has no hosted picker. It does offer a picker script, but that would run third-party code inside your logged-in Pocketr page, so it is not used. A plain dropdown avoids that, and it needs no new dependency. The dialog asks for the provider first only when you have set up more than one.</p>
   </div>
 </section>
 
@@ -434,7 +434,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   </div>
   <figure>
     <div class="scroll">
-    <svg class="dg" viewBox="0 0 960 204" role="img" aria-label="Two triggers, the 06:00 schedule and the Sync now button, run the same pipeline per linked account: fetch booked transactions of the previous day (schedule) or of the days you choose (Sync now), skip the ones already known, add new rows to the Inbox, and write payments that cannot be imported to the Sync log.">
+    <svg class="dg" viewBox="0 0 960 204" role="img" aria-label="Two triggers, the 06:00 schedule and the Sync now button, run the same pipeline per linked account: fetch booked transactions of the previous day (schedule) or of the days you choose (Sync now), skip the ones already known, add new rows to the Inbox, and write transactions that cannot be imported to the Sync log.">
       <defs>
         <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
         <marker id="a3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-acc" d="M0,0 L10,5 L0,10 z"/></marker>
@@ -476,7 +476,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
       <text class="lbl" x="745" y="138" text-anchor="end">not importable</text>
     </svg>
     </div>
-    <figcaption>The nightly sync fetches exactly the previous calendar day. It does not look further back, so a day whose sync failed, or a transaction the bank adds later with an earlier date, needs a <b>Sync now</b>. Sync now asks for a From and a To date, both included and both prefilled with yesterday. When the bank refuses a range that reaches too far back, Pocketr fetches the last 89 days of it instead. Re-running a sync is harmless: a row whose (account, <code>entry_reference</code>) is already a draft or already on a ledger split of that account is skipped. The description is the bank's payment text (remittance information). The creditor and debtor names are not used for it, because banks fill them inconsistently. They appear only in the Sync log. Each connection syncs with its owner's own provider settings and is skipped when they are gone. The schedule comes from <code>pocketr.banking.sync.cron</code> and <code>sync.zone</code> in <code>application.yaml</code>.</figcaption>
+    <figcaption>The nightly sync fetches exactly the previous calendar day. It does not look further back, so a day whose sync failed, or a transaction the bank adds later with an earlier date, needs a <b>Sync now</b>. Sync now asks for a From and a To date, both included and both prefilled with yesterday. When the bank refuses a range that reaches too far back, Pocketr fetches the last 89 days of it instead. Re-running a sync is harmless: a row whose (account, <code>entry_reference</code>) is already a draft or already on a ledger split of that account is skipped. The description is the bank's own text for the transaction (remittance information). The creditor and debtor names are not used for it, because banks fill them inconsistently. They appear only in the Sync log. Each connection syncs with its owner's own provider settings and is skipped when they are gone. The schedule comes from <code>pocketr.banking.sync.cron</code> and <code>sync.zone</code> in <code>application.yaml</code>.</figcaption>
   </figure>
   <div class="grid2">
     <div class="card">
@@ -489,9 +489,9 @@ dl.gloss dd { margin: 0; color: var(--muted); }
     </div>
   </div>
   <div class="card">
-    <h3>When a payment can't be imported</h3>
-    <p>Pocketr lists it on the <b>Sync log</b> page, with the date, bank, account, description, other party, amount and reason, so you can recognise it. The reason is one of four: the bank sent no reference (<code>entry_reference</code>), the currency differs from your Pocketr account, the amount has more decimals than the currency allows, or the date, amount, currency or direction is missing. Pending payments and payments of 0.00 are not listed.</p>
-    <p>Open the page with <b>Sync log</b> on the Bank sync card in Settings. <b>Sync now</b> also tells you how many payments were not imported and links to it. After a nightly sync, you see new entries only when you open the page. The log is a record of what happened: every sync adds an entry for each payment it could not import, so syncing the same day again lists the payment again. You can <b>Delete</b> any entry.</p>
+    <h3>When a transaction can't be imported</h3>
+    <p>Pocketr lists it on the <b>Sync log</b> page, with the date, bank, account, description, other party, amount and reason, so you can recognise it. The reason is one of four: the bank sent no reference (<code>entry_reference</code>), the currency differs from your Pocketr account, the amount has more decimals than the currency allows, or the date, amount, currency or direction is missing. Pending transactions and transactions of 0.00 are not listed.</p>
+    <p>Open the page with <b>Sync log</b> on the Bank sync card in Settings. <b>Sync now</b> also tells you how many transactions were not imported and links to it. After a nightly sync, you see new entries only when you open the page. The log is a record of what happened: every sync adds an entry for each transaction it could not import, so syncing the same day again lists the transaction again. You can <b>Delete</b> any entry.</p>
   </div>
 </section>
 
@@ -499,7 +499,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   <div class="sec-head">
     <span class="step-no">05 · THE INBOX</span>
     <h2>Where you decide</h2>
-    <p>Nothing is guessed. Select one row or many, pick the counter-account and an optional category, and post.</p>
+    <p>Nothing is guessed. Select one row or many, pick the counter-account and an optional category, and post. Transfers and debt payments (the counter-account is an asset or liability) have no category.</p>
   </div>
   <div class="inbox" role="region" aria-label="Inbox example">
     <div class="inbox-head">
@@ -627,12 +627,12 @@ dl.gloss dd { margin: 0; color: var(--muted); }
 <section>
   <div class="sec-head">
     <span class="step-no">07 · WHAT GETS STORED</span>
-    <h2>Five small tables, 27 columns, plus one ledger column</h2>
-    <p>Only what's needed to post a transaction, to sync again tomorrow and to show payments that could not be imported, plus each person's provider settings. Anything else can be added when a feature needs it.</p>
+    <h2>Five small tables, 28 columns, plus one ledger column</h2>
+    <p>Only what's needed to post a transaction, to sync again tomorrow and to show transactions that could not be imported, plus each person's provider settings. Anything else can be added when a feature needs it.</p>
   </div>
   <figure>
     <div class="scroll">
-    <svg class="dg" viewBox="0 0 900 530" role="img" aria-label="bank_connection has 7 columns, bank_account 4, bank_imported_txn 6, bank_provider_credentials 3 and bank_txn_sync_log 7. A user owns connections, sync log entries and one settings row per provider, a connection has bank accounts, each bank account is the one-to-one counterpart of a Pocketr account, drafts belong to a Pocketr account, and a posted or linked draft becomes the external_ref of a ledger split.">
+    <svg class="dg" viewBox="0 0 900 530" role="img" aria-label="bank_connection has 7 columns, bank_account 5, bank_imported_txn 6, bank_provider_credentials 3 and bank_txn_sync_log 7. A user owns connections, sync log entries and one settings row per provider, a connection has bank accounts, each bank account is the one-to-one counterpart of a Pocketr account, drafts belong to a Pocketr account, and a posted or linked draft becomes the external_ref of a ledger split.">
       <defs>
         <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
       </defs>
@@ -715,7 +715,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
       <ul>
         <li>Date, signed amount, one description line</li>
         <li>The bank's transaction reference, for duplicates</li>
-        <li>For a payment that could not be imported: the reason, bank and account name, dates, amount, currency, description and the other party's name, but no IBANs, until you delete the entry</li>
+        <li>For a transaction that could not be imported: the reason, bank and account name, dates, amount, currency, description and the other party's name, but no IBANs, until you delete the entry</li>
         <li>The provider session id and its expiry</li>
         <li>Your provider settings: for Enable Banking the application id, the private key and the redirect URL</li>
       </ul>
@@ -738,7 +738,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   </div>
   <ul class="plain">
     <li>Your provider's private key is stored in the database as plain text, with the same protection as the rest of the database. It is never committed, never logged and never sent to the browser. You can replace it but not read it back.</li>
-    <li>The bank redirect address is your own setting. It must be an <code>https://</code> address ending in <code>/banking/callback</code> (<code>http://</code> only for localhost). The callback is accepted only with the single-use <code>state</code> from your own login session.</li>
+    <li>The bank redirect address is your own setting. It must be an <code>https://</code> address ending in <code>/banking/callback</code> (also for localhost). The callback is accepted only with the single-use <code>state</code> from your own login session.</li>
     <li>Every banking query is filtered by owner. Another family member's connection, import or sync log entry returns "not found".</li>
     <li>Posting and editing go through the existing ledger checks: ownership, balanced debits and credits, active accounts, your own categories.</li>
     <li>There is no feature flag. Bank sync is always available, and nothing runs for you until you set up a provider. The only app-wide settings are the Enable Banking base URL and the sync schedule, in <code>application.yaml</code>.</li>
@@ -754,10 +754,10 @@ dl.gloss dd { margin: 0; color: var(--muted); }
   <ol class="steps">
     <li><b>Edit transactions (done)</b><span>Reverse-and-reapply update, the same lock in delete, Edit action in the UI. Shipped in #21.</span></li>
     <li><b>Connect a bank (implemented)</b><span>The four tables (<code>V1__init.sql</code>), per-user provider settings and the Settings card, the Enable Banking client with JWT signing, the bank picker, callback, pairing with Pocketr accounts, reconnect, disconnect.</span></li>
-    <li><b>Sync (implemented)</b><span>06:00 schedule, <b>Sync now</b> for chosen days, duplicate-safe import, Sync log for payments that could not be imported.</span></li>
+    <li><b>Sync (implemented)</b><span>06:00 schedule, <b>Sync now</b> for chosen days, duplicate-safe import, Sync log for transactions that could not be imported.</span></li>
     <li><b>Inbox (implemented)</b><span>Manual review, bulk post, link to an existing entry, reject.</span></li>
   </ol>
-  <p class="out"><b>Later, when needed:</b> AI categorising, then automatic posting. Asia and USA providers (one new <code>BankDataProvider</code> plus one setup dialog each). Pending transactions. Banks that fail completely in the Sync log. Anything that needs more stored columns.</p>
+  <p class="out"><b>Later, when needed:</b> AI categorising, then automatic posting. Asia and USA providers (section 01 lists what each one needs). Pending transactions. Banks that fail completely in the Sync log. Anything that needs more stored columns.</p>
 </section>
 
 <section>
@@ -771,7 +771,7 @@ dl.gloss dd { margin: 0; color: var(--muted); }
     <dt>Consent</dt><dd>Read access you grant at your bank, usually for 180 days.</dd>
     <dt>Booked</dt><dd>A settled transaction. Pending ones are skipped because they don't have a stable id yet.</dd>
     <dt>entry_reference</dt><dd>The bank's unique id for a booked transaction, used to skip duplicates. A transaction without one is not imported but listed in the Sync log.</dd>
-    <dt>Sync log</dt><dd>The page that lists payments Pocketr could not import, each with its reason.</dd>
+    <dt>Sync log</dt><dd>The page that lists transactions Pocketr could not import, each with its reason.</dd>
     <dt>Provider</dt><dd>The service that talks to your bank for you, such as Enable Banking. You set up your own app with it in Settings.</dd>
     <dt>Counter-account</dt><dd>The other side of the double entry: an expense, income, or another of your accounts.</dd>
     <dt>Counterpart</dt><dd>The Pocketr account that mirrors one bank account, 1 : 1.</dd>

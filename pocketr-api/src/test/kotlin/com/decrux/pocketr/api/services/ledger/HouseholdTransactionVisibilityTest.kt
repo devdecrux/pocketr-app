@@ -315,6 +315,18 @@ class HouseholdTransactionVisibilityTest {
         }
 
         @Test
+        @DisplayName("page and page size outside the limits are bad requests, also without shared accounts")
+        fun rejectPageOutsideLimits() {
+            `when`(manageHousehold.isActiveMember(householdId, alice.userId!!)).thenReturn(true)
+            `when`(manageHousehold.getSharedAccountIds(householdId)).thenReturn(emptySet())
+            val filter = TransactionListFilter(mode = "HOUSEHOLD", householdId = householdId)
+
+            listOf(-1 to 15, 0 to 0, 0 to 101).forEach { (page, size) ->
+                assertThrows(BadRequestException::class.java) { service.listTransactions(alice, filter, page, size) }
+            }
+        }
+
+        @Test
         @DisplayName("should throw 403 when user is not an active household member")
         fun forbiddenForNonMember() {
             `when`(manageHousehold.isActiveMember(householdId, outsider.userId!!)).thenReturn(false)

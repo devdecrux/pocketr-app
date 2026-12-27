@@ -2,13 +2,15 @@ package com.decrux.pocketr.api.entities.db.banking
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.IdClass
 import jakarta.persistence.Table
 
 /**
- * A user's own settings for one bank data provider, as a JSON object. The settings can hold secrets
- * (e.g. a private key), stored as-is; they must never leave the server.
+ * A user's own settings for one bank data provider, as a JSON object. They contain the private key in plain text:
+ * the API must never return it or log it.
  */
 @Entity
 @Table(name = "bank_provider_credentials")
@@ -18,8 +20,9 @@ class BankProviderCredentials(
     @Column(name = "owner_user_id")
     var ownerUserId: Long? = null,
     @Id
+    @Enumerated(EnumType.STRING)
     @Column(name = "provider", length = 64)
-    var provider: String = "",
+    var provider: BankProviderId = BankProviderId.ENABLE_BANKING,
     @Column(name = "settings", nullable = false, columnDefinition = "text")
     var settings: String = "{}",
 )

@@ -3,20 +3,19 @@ package com.decrux.pocketr.api.services.banking
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Account
 import com.decrux.pocketr.api.entities.db.ledger.AccountStatus
 import com.decrux.pocketr.api.entities.db.ledger.AccountType
 import com.decrux.pocketr.api.entities.dtos.BankAccountChoiceDto
 import com.decrux.pocketr.api.entities.dtos.BankAccountChoicesDto
-import com.decrux.pocketr.api.entities.dtos.BankAuthUrlDto
 import com.decrux.pocketr.api.entities.dtos.BankCallbackDto
 import com.decrux.pocketr.api.entities.dtos.BankConnectionAccountDto
 import com.decrux.pocketr.api.entities.dtos.BankConnectionDto
 import com.decrux.pocketr.api.entities.dtos.BankDto
 import com.decrux.pocketr.api.entities.dtos.CreateAccountDto
+import com.decrux.pocketr.api.entities.dtos.InitiateBankConnectionDto
 import com.decrux.pocketr.api.entities.dtos.PairBankAccountDto
-import com.decrux.pocketr.api.entities.dtos.PairBankAccountsDto
-import com.decrux.pocketr.api.entities.dtos.StartBankConnectionDto
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.exceptions.NotFoundException
 import com.decrux.pocketr.api.repositories.AccountRepository
@@ -36,7 +35,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -58,16 +56,8 @@ class ManageBankConnectionsImpl(
     /** 32 random bytes (SecureRandom), URL-safe base64 without padding, for the OAuth-style `state`. */
     private val stateGenerator = Base64StringKeyGenerator(Base64.getUrlEncoder().withoutPadding(), STATE_BYTES)
 
-    override fun listCountries(
-        provider: String,
-        user: User,
-    ): List<String> {
-        val (bankProvider, settings) = bankProviders.getWithSettings(requireUserId(user), provider)
-        return bankProvider.listCountries(settings)
-    }
-
     override fun listBanks(
-        provider: String,
+        provider: BankProviderId,
         country: String,
         user: User,
     ): List<BankDto> {
@@ -91,19 +81,19 @@ class ManageBankConnectionsImpl(
         }
     }
 
-    override fun startConnection(
-        dto: StartBankConnectionDto,
+    override fun initiateConnection(
+        dto: InitiateBankConnectionDto,
         user: User,
         session: HttpSession,
-    ): BankAuthUrlDto = startAuthorization(dto.provider, dto.bankName, dto.bankCountry, null, user, session)
+    ): String = initiateAuthorization(dto.provider, dto.bankName, dto.bankCountry, null, user, session)
 
-    override fun startReconnect(
+    override fun initiateReconnect(
         connectionId: UUID,
         user: User,
         session: HttpSession,
-    ): BankAuthUrlDto {
+    ): String {
         val connection = findOwnedConnection(connectionId, user)
-        return startAuthorization(connection.provider, connection.bankName, connection.bankCountry, connectionId, user, session)
+        return initiateAuthorization(connection.provider, connection.bankName, connection.bankCountry, connectionId, user, session)
     }
 
     override fun completeCallback(
@@ -114,7 +104,7 @@ class ManageBankConnectionsImpl(
         val userId = requireUserId(user)
         val pending = session.getAttribute(PENDING_AUTH_ATTRIBUTE) as? PendingBankAuth
         // The record stays on a mismatch: a callback page of an earlier attempt must not end the current one.
-        if (pending == null || !stateMatches(pending.state, dto.state)) {
+        if (pending == null || pending.state != dto.state) {
             throw BadRequestException("Invalid or expired bank authorization. Please sign in at the bank again")
         }
         // Single use: drop the record before any further processing, so it is gone even if the provider call fails.
@@ -145,7 +135,7 @@ class ManageBankConnectionsImpl(
         if (replacedSessionId != null && replacedSessionId != providerSession.sessionId) {
             bankProviders.deleteSessionQuietly(bankProvider, settings, replacedSessionId)
         }
-        return offerAccounts(saved, ProviderAccounts(providerSession.accounts), user, session)
+        return prepareAccountsToPair(saved, ProviderAccounts(providerSession.accounts), user, session)
     }
 
     /** Moves the connection and its pairings to a new provider session. An account the bank no longer shares is unpaired. */
@@ -181,11 +171,11 @@ class ManageBankConnectionsImpl(
                 }
                 throw BadRequestException("The access to this bank has ended. Please reconnect it")
             }
-        return offerAccounts(connection, provided, user, session)
+        return prepareAccountsToPair(connection, provided, user, session)
     }
 
     /** Remembers the accounts for [pairAccounts] and describes them with their current pairing. */
-    private fun offerAccounts(
+    private fun prepareAccountsToPair(
         connection: BankConnection,
         provided: ProviderAccounts,
         user: User,
@@ -222,11 +212,11 @@ class ManageBankConnectionsImpl(
                 }
         val keys = provided.accounts.associate { it.uid to it.key } + failed.associate { it.providerAccountUid to it.providerAccountKey }
         session.setAttribute(
-            OFFERED_ACCOUNTS_ATTRIBUTE,
-            OfferedBankAccounts(
+            ACCOUNTS_TO_PAIR_ATTRIBUTE,
+            BankAccountsToPair(
                 connectionId,
                 connection.sessionId,
-                choices.mapTo(ArrayList()) { OfferedBankAccount(it.uid, keys.getValue(it.uid), it.currency) },
+                choices.mapTo(ArrayList()) { BankAccountToPair(it.uid, keys.getValue(it.uid), it.currency) },
             ),
         )
         return BankAccountChoicesDto(
@@ -239,58 +229,52 @@ class ManageBankConnectionsImpl(
 
     override fun pairAccounts(
         connectionId: UUID,
-        dto: PairBankAccountsDto,
+        pairings: List<PairBankAccountDto>,
         user: User,
         session: HttpSession,
     ): BankConnectionDto {
         val connection = findOwnedConnection(connectionId, user)
         // A reconnect in another tab gives every bank account a new uid.
-        val offered =
-            (session.getAttribute(OFFERED_ACCOUNTS_ATTRIBUTE) as? OfferedBankAccounts)
+        val accountsToPair =
+            (session.getAttribute(ACCOUNTS_TO_PAIR_ATTRIBUTE) as? BankAccountsToPair)
                 ?.takeIf { it.connectionId == connectionId && it.sessionId == connection.sessionId }
                 ?: throw BadRequestException("The bank account list is out of date. Please open it again")
-        return transactionTemplate.execute { savePairing(connection, offered, dto, user) }
+        return transactionTemplate.execute { savePairing(connection, accountsToPair, pairings, user) }
     }
 
     /** Runs inside the pairing transaction; the DTO is built here because it reads lazy relations. */
     private fun savePairing(
         connection: BankConnection,
-        offered: OfferedBankAccounts,
-        dto: PairBankAccountsDto,
+        accountsToPair: BankAccountsToPair,
+        pairings: List<PairBankAccountDto>,
         user: User,
     ): BankConnectionDto {
-        val connectionId = offered.connectionId
+        val connectionId = accountsToPair.connectionId
 
-        val bankAccountByUid = offered.accounts.associateBy { it.uid }
-        val requestedUids = dto.accounts.map { it.providerAccountUid }
+        val bankAccountByUid = accountsToPair.accounts.associateBy { it.uid }
+        val requestedUids = pairings.map { it.providerAccountUid }
         if (requestedUids.toSet().size != requestedUids.size) {
             throw BadRequestException("Duplicate bank account in request")
         }
         requestedUids.firstOrNull { it !in bankAccountByUid }?.let {
             throw BadRequestException("Unknown bank account: $it")
         }
-        val existingAccountIds = dto.accounts.mapNotNull { it.accountId }
+        val existingAccountIds = pairings.mapNotNull { it.accountId }
         if (existingAccountIds.toSet().size != existingAccountIds.size) {
             throw BadRequestException("The same account cannot be paired twice")
         }
 
         // Validate everything before creating any new account.
-        val resolved =
-            dto.accounts.map { item ->
-                val currency = bankAccountByUid.getValue(item.providerAccountUid).currency
-                val existing = item.accountId
-                val newName = item.newAccountName
+        val existingAccounts =
+            pairings.map { item ->
                 when {
-                    existing != null && newName == null -> {
-                        ResolvedPairing(
-                            item,
-                            validateExistingAccount(existing, currency, connectionId, user),
-                            null,
-                        )
+                    item.accountId != null && item.newAccountName == null -> {
+                        val currency = bankAccountByUid.getValue(item.providerAccountUid).currency
+                        validateExistingAccount(item.accountId, currency, connectionId, user)
                     }
 
-                    existing == null && !newName.isNullOrBlank() -> {
-                        ResolvedPairing(item, null, newName)
+                    item.accountId == null && !item.newAccountName.isNullOrBlank() -> {
+                        null
                     }
 
                     else -> {
@@ -304,9 +288,9 @@ class ManageBankConnectionsImpl(
         bankAccountRepository.flush()
 
         val saved =
-            resolved.map { entry ->
-                val bankAccount = bankAccountByUid.getValue(entry.item.providerAccountUid)
-                val account = entry.account ?: createAccount(entry.newAccountName.orEmpty(), bankAccount.currency, user)
+            pairings.zip(existingAccounts) { item, existingAccount ->
+                val bankAccount = bankAccountByUid.getValue(item.providerAccountUid)
+                val account = existingAccount ?: createAccount(item.newAccountName.orEmpty(), bankAccount.currency, user)
                 bankAccountRepository.save(
                     BankAccount(
                         connection = connection,
@@ -331,14 +315,14 @@ class ManageBankConnectionsImpl(
         bankProviders.deleteSessionQuietly(bankProvider, settings, connection.sessionId)
     }
 
-    private fun startAuthorization(
-        provider: String,
+    private fun initiateAuthorization(
+        provider: BankProviderId,
         bankName: String,
         bankCountry: String,
         connectionId: UUID?,
         user: User,
         session: HttpSession,
-    ): BankAuthUrlDto {
+    ): String {
         val (bankProvider, settings) = bankProviders.getWithSettings(requireUserId(user), provider)
         val country = normalizeCountry(bankCountry)
         val bank =
@@ -352,7 +336,7 @@ class ManageBankConnectionsImpl(
         val state = stateGenerator.generateKey()
         val authUrl =
             try {
-                bankProvider.startAuthorization(settings, bank.name, bank.country, validUntil, state)
+                bankProvider.initiateAuthorization(settings, bank.name, bank.country, validUntil, state)
             } catch (ex: BankProviderException) {
                 if (ex.code != BankProviderErrorCode.REDIRECT_URI_NOT_ALLOWED) throw ex
                 throw BadRequestException(
@@ -370,7 +354,7 @@ class ManageBankConnectionsImpl(
                 connectionId = connectionId,
             ),
         )
-        return BankAuthUrlDto(authUrl = authUrl)
+        return authUrl
     }
 
     /** The key alone is not enough: accounts in several currencies can share one IBAN, and so one key. */
@@ -445,11 +429,6 @@ class ManageBankConnectionsImpl(
                 },
         )
 
-    private fun stateMatches(
-        expected: String,
-        actual: String,
-    ): Boolean = MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), actual.toByteArray(Charsets.UTF_8))
-
     private fun normalizeCountry(country: String): String {
         val normalized = country.trim().uppercase()
         if (normalized.length != 2 || normalized.any { it !in 'A'..'Z' }) {
@@ -458,15 +437,9 @@ class ManageBankConnectionsImpl(
         return normalized
     }
 
-    private data class ResolvedPairing(
-        val item: PairBankAccountDto,
-        val account: Account?,
-        val newAccountName: String?,
-    )
-
     companion object {
         internal const val PENDING_AUTH_ATTRIBUTE = "bankSync.pendingAuth"
-        internal const val OFFERED_ACCOUNTS_ATTRIBUTE = "bankSync.offeredAccounts"
+        internal const val ACCOUNTS_TO_PAIR_ATTRIBUTE = "bankSync.accountsToPair"
         private const val STATE_BYTES = 32
         private val DEFAULT_CONSENT_VALIDITY: Duration = Duration.ofDays(90)
         private val logger = LoggerFactory.getLogger(ManageBankConnectionsImpl::class.java)

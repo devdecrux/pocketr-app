@@ -3,9 +3,12 @@ import type { SaveBankProviderRequest } from '@/types/banking'
 /** The backend refuses a larger key; checked here so the file is refused when picked. */
 export const MAX_PRIVATE_KEY_BYTES = 16 * 1024
 
-/** Where Enable Banking sends the user back to: the callback page of this app. */
+/**
+ * Where Enable Banking sends the user back to: the callback page of this app. Empty when the app is
+ * not open over HTTPS, which the redirect URL requires.
+ */
 export function defaultRedirectUrl(origin: string): string {
-  return `${origin}/banking/callback`
+  return origin.startsWith('https://') ? `${origin}/banking/callback` : ''
 }
 
 /**

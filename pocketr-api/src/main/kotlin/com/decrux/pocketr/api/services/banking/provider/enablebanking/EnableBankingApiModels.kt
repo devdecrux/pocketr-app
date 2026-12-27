@@ -29,9 +29,11 @@ internal data class EBAuthRequest(
     val psuType: String = PERSONAL_PSU_TYPE,
 )
 
+/** Sent with the authorization request, which must set [validUntil], and returned with the session. */
+@JsonIgnoreProperties(ignoreUnknown = true)
 internal data class EBAccess(
     @JsonProperty("valid_until")
-    val validUntil: String,
+    val validUntil: String?,
 )
 
 internal data class EBASPSPRef(
@@ -53,7 +55,7 @@ internal data class EBSessionResponse(
     @JsonProperty("session_id")
     val sessionId: String? = null,
     val accounts: List<EBAccount> = emptyList(),
-    val access: EBSessionAccess? = null,
+    val access: EBAccess? = null,
 )
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -68,12 +70,6 @@ internal data class EBSessionAccount(
     val uid: String,
     @JsonProperty("identification_hash")
     val identificationHash: String? = null,
-)
-
-@JsonIgnoreProperties(ignoreUnknown = true)
-internal data class EBSessionAccess(
-    @JsonProperty("valid_until")
-    val validUntil: String? = null,
 )
 
 @JsonIgnoreProperties(ignoreUnknown = true)

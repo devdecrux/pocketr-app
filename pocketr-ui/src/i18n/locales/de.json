@@ -283,28 +283,31 @@
         "providers": {
           "ENABLE_BANKING": {
             "name": "Enable Banking",
-            "region": "Europa"
+            "region": "Europa",
+            "setup": {
+              "description": "Die Banksynchronisierung nutzt deine eigene Enable-Banking-App. Registriere dort eine App und trage ihre Daten hier ein.",
+              "applicationId": "Anwendungs-ID",
+              "privateKey": "Privater Schlüssel",
+              "privateKeyHelp": "Die .pem-Datei deiner Enable-Banking-App (PKCS#8). Sie wird für die Synchronisierung gespeichert und nie wieder angezeigt.",
+              "chooseKey": "Schlüsseldatei wählen",
+              "replaceKey": "Schlüsseldatei ersetzen",
+              "keyUploaded": "Schlüssel hochgeladen",
+              "noKeyChosen": "Keine Datei gewählt",
+              "removeKey": "Ausgewählte Schlüsseldatei entfernen",
+              "keyTooLarge": "Die Schlüsseldatei ist zu groß. Wähle die .pem-Datei deiner Enable-Banking-App.",
+              "keyUnreadable": "Die Schlüsseldatei konnte nicht gelesen werden."
+            }
           }
         },
-        "enableBanking": {
-          "title": "Enable-Banking-Einrichtung",
-          "description": "Die Banksynchronisierung nutzt deine eigene Enable-Banking-App. Registriere dort eine App und trage ihre Daten hier ein.",
-          "applicationId": "Anwendungs-ID",
+        "providerSetup": {
+          "title": "Einrichtung von {provider}",
+          "httpsRequired": "{provider} erfordert HTTPS. Öffne Pocketr über HTTPS, um eine Bank zu verbinden.",
           "redirectUrl": "Weiterleitungs-URL",
-          "redirectUrlHint": "Muss mit der in deiner Enable-Banking-App registrierten Weiterleitungs-URL übereinstimmen.",
-          "privateKey": "Privater Schlüssel",
-          "privateKeyHelp": "Die .pem-Datei deiner Enable-Banking-App (PKCS#8). Sie wird für die Synchronisierung gespeichert und nie wieder angezeigt.",
-          "chooseKey": "Schlüsseldatei wählen",
-          "replaceKey": "Schlüsseldatei ersetzen",
-          "keyUploaded": "Schlüssel hochgeladen",
-          "noKeyChosen": "Keine Datei gewählt",
-          "removeKey": "Ausgewählte Schlüsseldatei entfernen",
-          "keyTooLarge": "Die Schlüsseldatei ist zu groß. Wähle die .pem-Datei deiner Enable-Banking-App.",
-          "keyUnreadable": "Die Schlüsseldatei konnte nicht gelesen werden.",
+          "redirectUrlHint": "Muss mit der Weiterleitungs-URL übereinstimmen, die in deiner App bei {provider} registriert ist.",
           "remove": "Einrichtung entfernen",
           "removing": "Wird entfernt...",
-          "removeConfirmTitle": "Enable-Banking-Einrichtung entfernen?",
-          "removeConfirmDescription": "Dadurch werden auch deine Enable-Banking-Verbindungen gelöscht. Importierte und übernommene Transaktionen bleiben erhalten."
+          "removeConfirmTitle": "Einrichtung von {provider} entfernen?",
+          "removeConfirmDescription": "Dadurch werden auch deine Verbindungen über {provider} gelöscht. Importierte und übernommene Transaktionen bleiben erhalten."
         },
         "syncRange": {
           "description": "Ruft die gebuchten Transaktionen aller deiner Banken für diese Tage ab, beide eingeschlossen.",
@@ -480,15 +483,15 @@
     "banking": {
       "syncLog": {
         "title": "Sync-Protokoll",
-        "subtitle": "Bankzahlungen, die Pocketr nicht importieren konnte.",
-        "empty": "Nichts vorhanden. Bankzahlungen, die nicht importiert werden können, erscheinen hier nach einer Synchronisierung.",
+        "subtitle": "Banktransaktionen, die Pocketr nicht importieren konnte.",
+        "empty": "Nichts vorhanden. Banktransaktionen, die nicht importiert werden können, erscheinen hier nach einer Synchronisierung.",
         "bankAccount": "Bank und Konto",
         "reason": "Grund",
         "deleteRow": "{description} löschen",
         "loggedOn": "Protokolliert am {date}",
         "deleteTitle": "Diesen Eintrag löschen?",
         "deleteDescription": "„{name}“ wird endgültig aus dem Protokoll gelöscht.",
-        "notImported": "{count} Zahlung wurde nicht importiert. | {count} Zahlungen wurden nicht importiert.",
+        "notImported": "{count} Transaktion wurde nicht importiert. | {count} Transaktionen wurden nicht importiert.",
         "open": "Sync-Protokoll öffnen",
         "reasons": {
           "NO_REFERENCE": "Die Bank hat keine Referenz gesendet",
@@ -519,7 +522,6 @@
       "pairing": {
         "title": "Konten von {name}",
         "description": "Wähle, was jedes Bankkonto in Pocketr wird. Du kannst das jederzeit in den Einstellungen ändern. Bereits importierte Transaktionen bleiben erhalten.",
-        "defaultAccountName": "Bankkonto",
         "modeLabel": "Pocketr-Konto",
         "modes": {
           "new": "Neues Konto",
@@ -602,7 +604,6 @@
     "banking": {
       "load": "Bankverbindungen konnten nicht geladen werden.",
       "loadBanks": "Banken konnten nicht geladen werden.",
-      "loadCountries": "Länder konnten nicht geladen werden.",
       "loadInbox": "Der Eingang konnte nicht geladen werden.",
       "loadSyncLog": "Das Sync-Protokoll konnte nicht geladen werden.",
       "deleteSyncLogEntry": "Der Eintrag konnte nicht gelöscht werden.",

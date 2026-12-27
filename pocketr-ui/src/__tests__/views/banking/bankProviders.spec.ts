@@ -1,29 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { buildStartRequest } from '@/views/banking/bankProviders'
+import { resolveConnectProvider } from '@/views/banking/bankProviders'
 
-describe('buildStartRequest', () => {
+/** Stands for a second provider; there is only one so far. */
+const OTHER = 'OTHER' as never
+
+describe('resolveConnectProvider', () => {
   it('uses the only configured provider without a choice', () => {
-    expect(buildStartRequest(['ENABLE_BANKING'], '', 'DE', 'Sparkasse')).toEqual({
-      provider: 'ENABLE_BANKING',
-      bankName: 'Sparkasse',
-      bankCountry: 'DE',
-    })
+    expect(resolveConnectProvider(['ENABLE_BANKING'], '')).toBe('ENABLE_BANKING')
   })
 
   it('uses the chosen provider when several are configured', () => {
-    expect(
-      buildStartRequest(['ENABLE_BANKING', 'OTHER'], 'OTHER', 'DE', 'Sparkasse')?.provider,
-    ).toBe('OTHER')
+    expect(resolveConnectProvider(['ENABLE_BANKING', OTHER], 'OTHER')).toBe('OTHER')
   })
 
-  it('needs a choice when several are configured', () => {
-    expect(buildStartRequest(['ENABLE_BANKING', 'OTHER'], '', 'DE', 'Sparkasse')).toBeNull()
-    expect(buildStartRequest(['ENABLE_BANKING', 'OTHER'], 'GONE', 'DE', 'Sparkasse')).toBeNull()
-  })
-
-  it('needs a configured provider, a country and a bank', () => {
-    expect(buildStartRequest([], 'ENABLE_BANKING', 'DE', 'Sparkasse')).toBeNull()
-    expect(buildStartRequest(['ENABLE_BANKING'], '', '', 'Sparkasse')).toBeNull()
-    expect(buildStartRequest(['ENABLE_BANKING'], '', 'DE', '')).toBeNull()
+  it('needs a configured provider, and a valid choice when there are several', () => {
+    expect(resolveConnectProvider([], 'ENABLE_BANKING')).toBe('')
+    expect(resolveConnectProvider(['ENABLE_BANKING', OTHER], '')).toBe('')
+    expect(resolveConnectProvider(['ENABLE_BANKING', OTHER], 'GONE')).toBe('')
   })
 })

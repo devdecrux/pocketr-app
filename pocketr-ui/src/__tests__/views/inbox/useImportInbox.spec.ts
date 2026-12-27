@@ -46,6 +46,8 @@ async function loadedInbox(rows: InboxItem[] = ROWS) {
   vi.mocked(listAccounts).mockResolvedValue([
     buildAccount({ id: 'bank-eur', name: 'DSK Current' }),
     buildAccount({ id: 'groceries', name: 'Groceries', type: 'EXPENSE' }),
+    buildAccount({ id: 'savings', name: 'Savings' }),
+    buildAccount({ id: 'card', name: 'Credit card', type: 'LIABILITY' }),
   ])
   const inbox = useImportInbox()
   await inbox.init()
@@ -124,15 +126,59 @@ describe('useImportInbox', () => {
 
     await inbox.approveSelected()
 
-    expect(approveInboxItems).toHaveBeenCalledExactlyOnceWith({
-      items: [
-        { id: 'imp-1', counterAccountId: 'groceries', categoryTagId: 'food' },
-        { id: 'imp-2', counterAccountId: 'groceries' },
-      ],
-    })
+    expect(approveInboxItems).toHaveBeenCalledExactlyOnceWith([
+      { id: 'imp-1', counterAccountId: 'groceries', categoryTagId: 'food' },
+      { id: 'imp-2', counterAccountId: 'groceries' },
+    ])
     expect(inbox.items.value.map((item) => item.id)).toEqual(['imp-3'])
     expect(inbox.selectedIds.value).toEqual([])
-    expect(useBankingStore().newCount).toBe(1)
+    expect(useBankingStore().inboxCount).toBe(1)
+  })
+
+  it.each(['savings', 'card'])(
+    'approves a row to %s without the category chosen before',
+    async (counterAccountId) => {
+      const inbox = await loadedInbox()
+      inbox.setDraft('imp-1', { counterAccountId: 'groceries', categoryTagId: 'food' })
+      inbox.setDraft('imp-1', { counterAccountId })
+
+      await inbox.approveOne('imp-1')
+
+      expect(approveInboxItems).toHaveBeenCalledExactlyOnceWith([{ id: 'imp-1', counterAccountId }])
+    },
+  )
+
+  it('gives a bulk category to the selected rows except transfers and debt payments', async () => {
+    const inbox = await loadedInbox()
+    inbox.setDraft('imp-1', { counterAccountId: 'groceries' })
+    inbox.setDraft('imp-2', { counterAccountId: 'savings' })
+    inbox.setDraft('imp-3', { counterAccountId: 'card' })
+    inbox.toggleAll()
+    inbox.setBulkDraft({ categoryTagId: 'food' })
+
+    await inbox.approveSelected()
+
+    expect(approveInboxItems).toHaveBeenCalledExactlyOnceWith([
+      { id: 'imp-1', counterAccountId: 'groceries', categoryTagId: 'food' },
+      { id: 'imp-2', counterAccountId: 'savings' },
+      { id: 'imp-3', counterAccountId: 'card' },
+    ])
+  })
+
+  it('drops the bulk category when the bulk account makes the rows transfers', async () => {
+    const inbox = await loadedInbox()
+    inbox.setDraft('imp-3', { counterAccountId: 'groceries' })
+    inbox.toggle('imp-1')
+    inbox.setBulkDraft({ categoryTagId: 'food' })
+    inbox.setBulkDraft({ counterAccountId: 'savings' })
+    inbox.toggle('imp-3')
+
+    await inbox.approveSelected()
+
+    expect(approveInboxItems).toHaveBeenCalledExactlyOnceWith([
+      { id: 'imp-1', counterAccountId: 'savings' },
+      { id: 'imp-3', counterAccountId: 'groceries' },
+    ])
   })
 
   it('updates the badge even when the reload after a write fails', async () => {
@@ -145,7 +191,7 @@ describe('useImportInbox', () => {
     await inbox.rejectIds(['imp-1'])
 
     expect(inbox.error.value).toBe('Inbox is down')
-    expect(useBankingStore().newCount).toBe(2)
+    expect(useBankingStore().inboxCount).toBe(2)
   })
 
   it('keeps the rows, the selection, the choices and the error when approving fails', async () => {
@@ -183,12 +229,10 @@ describe('useImportInbox', () => {
 
     await inbox.approveSelected()
 
-    expect(approveInboxItems).toHaveBeenLastCalledWith({
-      items: [
-        { id: 'imp-2', counterAccountId: 'groceries', categoryTagId: 'food' },
-        { id: 'imp-3', counterAccountId: 'groceries', categoryTagId: 'food' },
-      ],
-    })
+    expect(approveInboxItems).toHaveBeenLastCalledWith([
+      { id: 'imp-2', counterAccountId: 'groceries', categoryTagId: 'food' },
+      { id: 'imp-3', counterAccountId: 'groceries', categoryTagId: 'food' },
+    ])
     expect(inbox.error.value).toBe('')
   })
 
@@ -205,7 +249,7 @@ describe('useImportInbox', () => {
     await inbox.rejectIds(['imp-9'])
 
     expect(linkInboxItem).toHaveBeenCalledExactlyOnceWith('imp-9', { ledgerTxnId: 'txn-7' })
-    expect(rejectInboxItems).toHaveBeenCalledExactlyOnceWith({ ids: ['imp-9'] })
+    expect(rejectInboxItems).toHaveBeenCalledExactlyOnceWith(['imp-9'])
   })
 
   it('requests the chosen page and size, and the badge counts every new row, not the page', async () => {
@@ -217,7 +261,7 @@ describe('useImportInbox', () => {
     await inbox.goToPage(1)
 
     expect(listInbox).toHaveBeenLastCalledWith(1, 15)
-    expect(useBankingStore().newCount).toBe(16)
+    expect(useBankingStore().inboxCount).toBe(16)
     expect(inbox.pagination.value).toEqual({
       page: 1,
       pageSize: 15,

@@ -36,12 +36,12 @@ import com.decrux.pocketr.api.services.ledger.validations.IndividualModeOwnershi
 import com.decrux.pocketr.api.services.ledger.validations.MinimumSplitCountValidator
 import com.decrux.pocketr.api.services.ledger.validations.PositiveSplitAmountValidator
 import com.decrux.pocketr.api.services.ledger.validations.SplitSideValueValidator
+import com.decrux.pocketr.api.services.pageRequest
 import com.decrux.pocketr.api.services.rollover.RolloverPeriod
 import com.decrux.pocketr.api.services.user_avatar.UserAvatarService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DataAccessException
-import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Service
@@ -234,13 +234,13 @@ class ManageLedgerImpl(
         reverseCurrentBalanceProjection(txn.splits)
 
         val newSplits = buildSplits(txn, dto, currency, accountMap, categoryTagMap)
-        carryExternalRefs(txn.splits, newSplits)
+        moveBankReferences(txn.splits, newSplits)
         txn.txnDate = dto.txnDate
         txn.description = dto.description.trim()
         txn.currency = currency
         txn.householdId = if (isHouseholdMode) dto.householdId else null
         txn.splits.clear()
-        // Hibernate inserts before it deletes orphans, so a carried bank reference would exist twice for a moment and
+        // Hibernate inserts before it deletes orphans, so a moved bank reference would exist twice for a moment and
         // violate the unique index. Delete the old splits first.
         ledgerTxnRepository.flush()
         txn.splits.addAll(newSplits)
@@ -257,7 +257,7 @@ class ManageLedgerImpl(
      * then by amount. It is dropped when no free split is left, e.g. when the user moves the transaction off the
      * account (the next bank sync then imports that row again).
      */
-    private fun carryExternalRefs(
+    private fun moveBankReferences(
         oldSplits: List<LedgerSplit>,
         newSplits: List<LedgerSplit>,
     ) {
@@ -302,6 +302,8 @@ class ManageLedgerImpl(
     ): PagedDto<TransactionDto> {
         val userId = requireNotNull(user.userId) { USER_ID_MUST_NOT_BE_NULL }
         val isHouseholdMode = filter.mode?.uppercase() == MODE_HOUSEHOLD
+        val newestFirst = Sort.by(Sort.Direction.DESC, "txnDate").and(Sort.by(Sort.Direction.DESC, "createdAt"))
+        val pageable = pageRequest(page, size, newestFirst)
 
         var spec: Specification<LedgerTxn> =
             if (isHouseholdMode) {
@@ -328,12 +330,6 @@ class ManageLedgerImpl(
             spec = spec.and(LedgerTxnSpecs.spendingOnly())
         }
 
-        val pageable =
-            PageRequest.of(
-                page,
-                size,
-                Sort.by(Sort.Direction.DESC, "txnDate").and(Sort.by(Sort.Direction.DESC, "createdAt")),
-            )
         val pageResult = ledgerTxnRepository.findAll(spec, pageable)
 
         return PagedDto(

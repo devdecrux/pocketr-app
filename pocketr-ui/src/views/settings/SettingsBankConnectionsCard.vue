@@ -10,10 +10,10 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   disconnectConnection,
+  initiateReconnect,
   listBankAccounts,
   listConnections,
   listProviders,
-  reconnectConnection,
 } from '@/api/banking'
 import { resolveErrorMessage } from '@/api/errors'
 import FormMessage from '@/components/fields/FormMessage.vue'
@@ -21,18 +21,25 @@ import AppConfirmDialog from '@/components/overlays/AppConfirmDialog.vue'
 import { useTargetAction } from '@/components/overlays/useTargetAction'
 import { useBankingStore } from '@/stores/banking'
 import { CARD_DESCRIPTION_CLASS, CARD_TITLE_CLASS, NARROW_CARD_UI } from '@/styles/card'
-import type { BankAccountChoices, BankConnection, BankProvider } from '@/types/banking'
+import type {
+  BankAccountChoices,
+  BankConnection,
+  BankProvider,
+  BankProviderId,
+} from '@/types/banking'
 import { APP_ICONS } from '@/utils/appearance/appIcons'
 import BankAccountPairingDialog from '@/views/banking/BankAccountPairingDialog.vue'
 import BankConnectDialog from '@/views/banking/BankConnectDialog.vue'
-import { configuredProviderIds, ENABLE_BANKING } from '@/views/banking/bankProviders'
+import { configuredProviderIds } from '@/views/banking/bankProviders'
 import BankSyncDialog from '@/views/banking/BankSyncDialog.vue'
 import EnableBankingSetupDialog from '@/views/settings/EnableBankingSetupDialog.vue'
 import SettingsBankConnectionList from '@/views/settings/SettingsBankConnectionList.vue'
 import SettingsBankProviderList from '@/views/settings/SettingsBankProviderList.vue'
 
 /** The setup dialog of each provider; a new provider adds its entry here. */
-const SETUP_DIALOGS: Record<string, Component> = { [ENABLE_BANKING]: EnableBankingSetupDialog }
+const SETUP_DIALOGS: Record<BankProviderId, Component> = {
+  ENABLE_BANKING: EnableBankingSetupDialog,
+}
 
 const { t } = useI18n()
 const bankingStore = useBankingStore()
@@ -48,14 +55,11 @@ const syncDialog = ref<InstanceType<typeof BankSyncDialog> | null>(null)
 const accountChoices = ref<BankAccountChoices | null>(null)
 const isAccountsOpen = ref(false)
 // The dialog stays mounted for its provider after closing, so it can animate out.
-const setupProviderId = ref<string | null>(null)
+const setupProviderId = ref<BankProviderId | null>(null)
 const isSetupOpen = ref(false)
 
 const setupProvider = computed(
   () => providers.value?.find((provider) => provider.provider === setupProviderId.value) ?? null,
-)
-const setupDialog = computed(() =>
-  setupProviderId.value ? (SETUP_DIALOGS[setupProviderId.value] ?? null) : null,
 )
 const hasConfiguredProvider = computed(
   () => configuredProviderIds(providers.value ?? []).length > 0,
@@ -91,7 +95,6 @@ async function load(): Promise<void> {
 }
 
 function openSetup(provider: BankProvider): void {
-  if (!SETUP_DIALOGS[provider.provider]) return
   setupProviderId.value = provider.provider
   isSetupOpen.value = true
 }
@@ -117,8 +120,7 @@ async function reconnect(connectionId: string): Promise<void> {
   error.value = ''
   loadingId.value = connectionId
   try {
-    const { authUrl } = await reconnectConnection(connectionId)
-    window.location.assign(authUrl)
+    window.location.assign(await initiateReconnect(connectionId))
   } catch (caught: unknown) {
     error.value = resolveErrorMessage(caught, t('errors.banking.reconnect'))
     loadingId.value = null
@@ -198,12 +200,7 @@ async function refreshAfterSync(): Promise<void> {
 
     <FormMessage v-if="error" tone="error" :message="error" class="mt-3" />
 
-    <SettingsBankProviderList
-      :providers="providers ?? []"
-      :setup-provider-ids="Object.keys(SETUP_DIALOGS)"
-      :disabled="isBusy"
-      @setup="openSetup"
-    />
+    <SettingsBankProviderList :providers="providers ?? []" :disabled="isBusy" @setup="openSetup" />
 
     <SettingsBankConnectionList
       :connections="connections"
@@ -228,8 +225,8 @@ async function refreshAfterSync(): Promise<void> {
     <BankSyncDialog ref="syncDialog" @synced="refreshAfterSync" />
 
     <component
-      :is="setupDialog"
-      v-if="setupDialog && setupProvider"
+      :is="SETUP_DIALOGS[setupProvider.provider]"
+      v-if="setupProvider"
       v-model:open="isSetupOpen"
       :provider="setupProvider"
       @changed="load"

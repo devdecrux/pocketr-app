@@ -50,13 +50,27 @@ describe('editing a transaction', () => {
       buildTxn({
         txnKind: 'INCOME',
         splits: [
+          buildSplit({ accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' }),
+          buildSplit({ accountId: 'daily', side: 'DEBIT' }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680, categoryTagId: 'c1' },
+      ],
+    ],
+    [
+      'income without a category',
+      buildTxn({
+        txnKind: 'INCOME',
+        splits: [
           buildSplit({ accountId: 'salary', side: 'CREDIT' }),
           buildSplit({ accountId: 'daily', side: 'DEBIT' }),
         ],
       }),
       [
         { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
-        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680, categoryTagId: null },
       ],
     ],
     [
@@ -83,12 +97,17 @@ describe('editing a transaction', () => {
         txnKind: 'INCOME',
         splits: [
           buildSplit({ accountId: 'daily', side: 'CREDIT', accountType: 'ASSET' }),
-          buildSplit({ accountId: 'salary', side: 'DEBIT', accountType: 'INCOME' }),
+          buildSplit({
+            accountId: 'salary',
+            side: 'DEBIT',
+            accountType: 'INCOME',
+            categoryTagId: 'c1',
+          }),
         ],
       }),
       [
         { accountId: 'daily', side: 'CREDIT', amountMinor: 4680 },
-        { accountId: 'salary', side: 'DEBIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'DEBIT', amountMinor: 4680, categoryTagId: 'c1' },
       ],
     ],
     [
@@ -122,33 +141,19 @@ describe('editing a transaction', () => {
   ]
 
   it.each(roundTrips)(
-    'rebuilds the original %s request from the stored transaction',
+    'changes nothing else when only the description of an existing %s is edited',
     (_, txn, splits) => {
-      expect(requestOf(txn)).toEqual({ ...BASE, splits })
+      const draft = useTransactionDraft(txn)
+      for (const fields of [draft.expense, draft.income, draft.transfer, draft.debtPayment]) {
+        fields.description = 'New text'
+      }
+      expect(draft.strategyResult.value.request).toEqual({
+        ...BASE,
+        description: 'New text',
+        splits,
+      })
     },
   )
-
-  it('keeps a category the Inbox put on a kind without a category field', () => {
-    const income = buildTxn({
-      txnKind: 'INCOME',
-      splits: [
-        buildSplit({ accountId: 'daily', side: 'DEBIT' }),
-        buildSplit({ accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' }),
-      ],
-    })
-    const incomingTransfer = buildTxn({
-      txnKind: 'TRANSFER',
-      splits: [
-        buildSplit({ accountId: 'daily', side: 'DEBIT' }),
-        buildSplit({ accountId: 'savings', side: 'CREDIT', categoryTagId: 'c1' }),
-      ],
-    })
-
-    for (const txn of [income, incomingTransfer]) {
-      const categories = requestOf(txn)?.splits.map((split) => [split.side, split.categoryTagId])
-      expect(Object.fromEntries(categories ?? [])).toEqual({ DEBIT: undefined, CREDIT: 'c1' })
-    }
-  })
 
   it('clears the category of an expense when the user removes it', () => {
     const draft = useTransactionDraft(buildTxn())

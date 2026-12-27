@@ -4,13 +4,13 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.entities.dtos.BankAccountChoiceDto
 import com.decrux.pocketr.api.entities.dtos.BankAccountChoicesDto
 import com.decrux.pocketr.api.entities.dtos.BankCallbackDto
 import com.decrux.pocketr.api.entities.dtos.CreateAccountDto
 import com.decrux.pocketr.api.entities.dtos.PairBankAccountDto
-import com.decrux.pocketr.api.entities.dtos.PairBankAccountsDto
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.repositories.AccountRepository
 import com.decrux.pocketr.api.repositories.BankAccountRepository
@@ -136,8 +136,8 @@ class BankAccountPairingIntegrationTest
             `when`(provider.fetchAccounts(emptyMap(), sessionId, PSU))
                 .thenReturn(ProviderAccounts(listOf(bankAccount("uid-1", "key-1"), bankAccount("uid-2", "key-2"))))
 
-            val offered = service.listAccounts(connectionId, owner, session, PSU).accounts
-            assertEquals(listOf(storedAccountIds()["Main"], null), offered.map { it.accountId })
+            val listed = service.listAccounts(connectionId, owner, session, PSU).accounts
+            assertEquals(listOf(storedAccountIds()["Main"], null), listed.map { it.accountId })
             pairNew("uid-2" to "Savings")
             assertEquals(listOf("uid-2"), storedState().second)
 
@@ -155,17 +155,17 @@ class BankAccountPairingIntegrationTest
             `when`(provider.fetchAccounts(emptyMap(), stored.third, PSU))
                 .thenReturn(ProviderAccounts(listOf(bankAccount("uid-1", "key-1")), setOf("uid-2", "uid-3")))
 
-            val offered = service.listAccounts(connectionId, owner, session, PSU).accounts
-            assertEquals(listOf("uid-1" to false, "uid-2" to true), offered.map { it.uid to it.unavailable })
+            val listed = service.listAccounts(connectionId, owner, session, PSU).accounts
+            assertEquals(listOf("uid-1" to false, "uid-2" to true), listed.map { it.uid to it.unavailable })
 
-            pairExisting(offered)
+            pairExisting(listed)
             assertEquals(stored, storedState())
             assertEquals(
                 setOf("key-1", "key-2"),
                 bankAccountRepository.findAllByConnectionIdIn(listOf(connectionId)).map { it.providerAccountKey }.toSet(),
             )
 
-            pairExisting(offered.take(1))
+            pairExisting(listed.take(1))
             assertEquals(listOf("uid-1"), storedState().second)
         }
 
@@ -198,7 +198,7 @@ class BankAccountPairingIntegrationTest
                 assertEquals(stored, storedState())
             }
 
-            // The list is still offered, so the user can correct the name and save again.
+            // The list is still valid, so the user can correct the name and save again.
             pairNew("uid-3" to "Everyday", "uid-4" to "Other")
         }
 
@@ -241,12 +241,12 @@ class BankAccountPairingIntegrationTest
 
         private fun pairNew(vararg nameByUid: Pair<String, String>) {
             val accounts = nameByUid.map { (uid, name) -> PairBankAccountDto(uid, newAccountName = name) }
-            service.pairAccounts(connectionId, PairBankAccountsDto(accounts), owner, session)
+            service.pairAccounts(connectionId, accounts, owner, session)
         }
 
         private fun pairExisting(choices: List<BankAccountChoiceDto>) {
             val accounts = choices.map { PairBankAccountDto(it.uid, accountId = it.accountId) }
-            service.pairAccounts(connectionId, PairBankAccountsDto(accounts), owner, session)
+            service.pairAccounts(connectionId, accounts, owner, session)
         }
 
         private fun storedAccountIds(): Map<String, UUID> =
@@ -260,7 +260,7 @@ class BankAccountPairingIntegrationTest
             )
 
         private companion object {
-            const val PROVIDER = "ENABLE_BANKING"
+            val PROVIDER = BankProviderId.ENABLE_BANKING
             val PSU = PsuHeaders("127.0.0.1", null, null, null, null)
         }
     }

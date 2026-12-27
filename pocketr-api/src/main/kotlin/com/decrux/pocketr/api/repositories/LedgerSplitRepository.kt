@@ -15,7 +15,7 @@ import java.util.UUID
 @Repository
 interface LedgerSplitRepository : JpaRepository<LedgerSplit, UUID> {
     /**
-     * Splits on the accounts that can stand for a bank movement. Opening balance/debt entries (a split on an EQUITY
+     * Splits on the accounts that can match a bank transaction. Opening balance/debt entries (a split on an EQUITY
      * account) never do; they are excluded here so callers need not load the other splits of each transaction.
      */
     @Query(
@@ -34,7 +34,7 @@ interface LedgerSplitRepository : JpaRepository<LedgerSplit, UUID> {
           )
         """,
     )
-    fun findBankMovements(
+    fun findMatchCandidates(
         accountIds: Collection<UUID>,
         dateFrom: LocalDate,
         dateTo: LocalDate,

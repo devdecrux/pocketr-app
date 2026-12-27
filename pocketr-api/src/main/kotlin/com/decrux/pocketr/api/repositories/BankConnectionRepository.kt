@@ -1,6 +1,7 @@
 package com.decrux.pocketr.api.repositories
 
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -15,7 +16,7 @@ interface BankConnectionRepository : JpaRepository<BankConnection, UUID> {
 
     fun findAllByOwnerUserIdAndProvider(
         ownerUserId: Long,
-        provider: String,
+        provider: BankProviderId,
     ): List<BankConnection>
 
     fun findByIdAndOwnerUserId(

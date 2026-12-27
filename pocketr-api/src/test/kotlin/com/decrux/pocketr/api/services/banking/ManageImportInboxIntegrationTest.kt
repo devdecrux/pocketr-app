@@ -7,11 +7,9 @@ import com.decrux.pocketr.api.entities.db.ledger.AccountType
 import com.decrux.pocketr.api.entities.db.ledger.CategoryTag
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.entities.db.ledger.SplitSide
-import com.decrux.pocketr.api.entities.dtos.ApproveInboxItemDto
-import com.decrux.pocketr.api.entities.dtos.ApproveInboxItemsDto
+import com.decrux.pocketr.api.entities.dtos.AssignInboxItemDto
 import com.decrux.pocketr.api.entities.dtos.CreateSplitDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
-import com.decrux.pocketr.api.entities.dtos.InboxItemIdsDto
 import com.decrux.pocketr.api.entities.dtos.LinkInboxItemDto
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.exceptions.NotFoundException
@@ -97,7 +95,7 @@ class ManageImportInboxIntegrationTest
             val tag = persistTag(user, "Food")
             val row = persistImport(bank, -1_250, today, "Lidl")
 
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(row.id(), expense.id(), tag.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(row.id(), expense.id(), tag.id())), user)
 
             val txnId = requireNotNull(ledgerTxnIdOf(row))
             val txn = ledgerTxnRepository.findOneById(txnId).orElseThrow()
@@ -119,7 +117,7 @@ class ManageImportInboxIntegrationTest
             val income = persistAccount(user, "Salary", AccountType.INCOME)
             val row = persistImport(bank, 300_000, today, "")
 
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(row.id(), income.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(row.id(), income.id())), user)
 
             val splits = splitsOf(requireNotNull(ledgerTxnIdOf(row)))
             assertEquals(SplitView(bank.id(), SplitSide.DEBIT, 300_000, null), splits.single { it.accountId == bank.id() })
@@ -134,7 +132,7 @@ class ManageImportInboxIntegrationTest
             val cash = persistAccount(user, "Cash", AccountType.ASSET)
             val expense = persistAccount(user, "Groceries", AccountType.EXPENSE)
             val row = persistImport(bank, -1_250, today, "Lidl")
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(row.id(), expense.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(row.id(), expense.id())), user)
             val txnId = requireNotNull(ledgerTxnIdOf(row))
 
             manageLedger.updateTransaction(txnId, transferDto(bank, expense, 1_300, "Lidl edited"), user)
@@ -153,7 +151,7 @@ class ManageImportInboxIntegrationTest
             val long = "x".repeat(300)
             val row = persistImport(bank, -100, today, long)
 
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(row.id(), expense.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(row.id(), expense.id())), user)
 
             assertEquals(long, ledgerTxnRepository.findOneById(requireNotNull(ledgerTxnIdOf(row))).orElseThrow().description)
         }
@@ -171,11 +169,9 @@ class ManageImportInboxIntegrationTest
 
             assertThrows(RuntimeException::class.java) {
                 inbox.approve(
-                    ApproveInboxItemsDto(
-                        listOf(
-                            ApproveInboxItemDto(ok.id(), expense.id()),
-                            ApproveInboxItemDto(bad.id(), foreignExpense.id()),
-                        ),
+                    listOf(
+                        AssignInboxItemDto(ok.id(), expense.id()),
+                        AssignInboxItemDto(bad.id(), foreignExpense.id()),
                     ),
                     user,
                 )
@@ -197,16 +193,14 @@ class ManageImportInboxIntegrationTest
 
             assertThrows(BadRequestException::class.java) {
                 inbox.approve(
-                    ApproveInboxItemsDto(
-                        listOf(ApproveInboxItemDto(fresh.id(), expense.id()), ApproveInboxItemDto(fresh.id(), expense.id())),
-                    ),
+                    listOf(AssignInboxItemDto(fresh.id(), expense.id()), AssignInboxItemDto(fresh.id(), expense.id())),
                     user,
                 )
             }
 
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(fresh.id(), expense.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(fresh.id(), expense.id())), user)
             assertThrows(NotFoundException::class.java) {
-                inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(fresh.id(), expense.id()))), user)
+                inbox.approve(listOf(AssignInboxItemDto(fresh.id(), expense.id())), user)
             }
             assertEquals(1L, ledgerTxnRepository.count())
         }
@@ -325,10 +319,10 @@ class ManageImportInboxIntegrationTest
             val ledgerTxnId = postLedgerTxn(user, today, bank, SplitSide.CREDIT, 1_000, expense)
             inbox.link(linked.id(), LinkInboxItemDto(ledgerTxnId), user)
 
-            persistImport(bank, -1_000, today, "duplicate payment")
+            persistImport(bank, -1_000, today, "duplicate transaction")
 
             val item = listItems(user).single()
-            assertEquals("duplicate payment", item.description)
+            assertEquals("duplicate transaction", item.description)
             assertNull(item.match)
         }
 
@@ -341,7 +335,7 @@ class ManageImportInboxIntegrationTest
             val rowA = persistImport(bankA, -5_000, today, "to B")
             val rowB = persistImport(bankB, 5_000, today.plusDays(1), "from A")
 
-            inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(rowA.id(), bankB.id()))), user)
+            inbox.approve(listOf(AssignInboxItemDto(rowA.id(), bankB.id())), user)
 
             val items = listItems(user)
             assertEquals(listOf(rowB.id()), items.map { it.id })
@@ -402,9 +396,9 @@ class ManageImportInboxIntegrationTest
             assertThrows(BadRequestException::class.java) { inbox.listInbox(user, -1, 15) }
             assertThrows(BadRequestException::class.java) { inbox.listInbox(user, 0, 0) }
             assertThrows(BadRequestException::class.java) { inbox.listInbox(user, 0, 101) }
-            assertThrows(BadRequestException::class.java) { inbox.reject(InboxItemIdsDto(tooMany), user) }
+            assertThrows(BadRequestException::class.java) { inbox.reject(tooMany, user) }
             assertThrows(BadRequestException::class.java) {
-                inbox.approve(ApproveInboxItemsDto(tooMany.map { ApproveInboxItemDto(it, UUID.randomUUID()) }), user)
+                inbox.approve(tooMany.map { AssignInboxItemDto(it, UUID.randomUUID()) }, user)
             }
         }
 
@@ -417,7 +411,7 @@ class ManageImportInboxIntegrationTest
             val second = persistImport(bank, -200, today, "b")
             val kept = persistImport(bank, -300, today, "c")
 
-            inbox.reject(InboxItemIdsDto(listOf(first.id(), second.id())), user)
+            inbox.reject(listOf(first.id(), second.id()), user)
 
             assertEquals(listOf(kept.id()), listItems(user).map { it.id })
             assertEquals(0L, ledgerTxnRepository.count())
@@ -437,10 +431,10 @@ class ManageImportInboxIntegrationTest
 
             listOf(row.id(), unknown).forEach { id ->
                 assertThrows(NotFoundException::class.java) {
-                    inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(id, intruderExpense.id()))), intruder)
+                    inbox.approve(listOf(AssignInboxItemDto(id, intruderExpense.id())), intruder)
                 }
                 assertThrows(NotFoundException::class.java) { inbox.link(id, LinkInboxItemDto(ledgerTxnId), intruder) }
-                assertThrows(NotFoundException::class.java) { inbox.reject(InboxItemIdsDto(listOf(id)), intruder) }
+                assertThrows(NotFoundException::class.java) { inbox.reject(listOf(id), intruder) }
             }
 
             assertTrue(listItems(intruder).isEmpty())
@@ -458,8 +452,8 @@ class ManageImportInboxIntegrationTest
 
             val post =
                 tx.execute {
-                    inbox.reject(InboxItemIdsDto(listOf(row.id())), user)
-                    startBlocked { inbox.approve(ApproveInboxItemsDto(listOf(ApproveInboxItemDto(row.id(), expense.id()))), user) }
+                    inbox.reject(listOf(row.id()), user)
+                    startBlocked { inbox.approve(listOf(AssignInboxItemDto(row.id(), expense.id())), user) }
                 }
 
             val failure = assertThrows(ExecutionException::class.java) { post.get(10, TimeUnit.SECONDS) }

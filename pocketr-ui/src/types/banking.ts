@@ -1,11 +1,14 @@
 /** Wire types of `/api/v1/banking`; dates are ISO strings, ids are UUIDs, amounts signed minor units. */
 
+/** Every supported bank data provider. A new provider starts here. */
+export type BankProviderId = 'ENABLE_BANKING'
+
 /**
  * A bank data provider and the user's setup of it. `settings` holds the public fields only (for
  * Enable Banking `applicationId` and `redirectUrl`); secrets are never returned by the server.
  */
 export interface BankProvider {
-  provider: string
+  provider: BankProviderId
   configured: boolean
   settings: Record<string, string>
 }
@@ -26,7 +29,7 @@ export interface BankConnectionAccount {
 
 export interface BankConnection {
   id: string
-  provider: string
+  provider: BankProviderId
   bankName: string
   bankCountry: string
   validUntil: string
@@ -34,14 +37,10 @@ export interface BankConnection {
   accounts: BankConnectionAccount[]
 }
 
-export interface StartBankConnectionRequest {
-  provider: string
+export interface InitiateBankConnectionRequest {
+  provider: BankProviderId
   bankName: string
   bankCountry: string
-}
-
-export interface BankAuthUrl {
-  authUrl: string
 }
 
 export interface BankCallbackRequest {
@@ -76,11 +75,6 @@ export interface PairBankAccount {
   newAccountName?: string
 }
 
-/** Replaces the pairings of a connection: bank accounts left out are no longer imported. */
-export interface PairBankAccountsRequest {
-  accounts: PairBankAccount[]
-}
-
 /** Both days are included. */
 export interface SyncBankAccountsRequest {
   dateFrom: string
@@ -90,18 +84,18 @@ export interface SyncBankAccountsRequest {
 export interface BankSyncResult {
   /** Names of the banks that could not be synced completely. */
   failedBanks: string[]
-  /** Number of new sync log entries: payments that could not be imported. */
+  /** Number of new sync log entries: transactions that could not be imported. */
   notImportedCount: number
 }
 
-/** An event of a bank sync, such as a payment that could not be imported. */
+/** An event of a bank sync, such as a transaction that could not be imported. */
 export interface BankSyncLogEntry {
   id: string
   type: string
   reason: string
   bankName: string
   /**
-   * What differs between types. For a payment that was not imported: `accountName`, `bookingDate`,
+   * What differs between types. For a transaction that was not imported: `accountName`, `bookingDate`,
    * `valueDate`, `amount` (signed decimal), `currency`, `description` and `counterparty`, if known.
    */
   data: Partial<Record<string, string>>
@@ -126,20 +120,12 @@ export interface InboxItem {
   match: InboxMatch | null
 }
 
-export interface ApproveInboxItem {
+export interface AssignInboxItem {
   id: string
   counterAccountId: string
   categoryTagId?: string
 }
 
-export interface ApproveInboxItemsRequest {
-  items: ApproveInboxItem[]
-}
-
 export interface LinkInboxItemRequest {
   ledgerTxnId: string
-}
-
-export interface InboxItemIdsRequest {
-  ids: string[]
 }

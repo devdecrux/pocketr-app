@@ -1,8 +1,10 @@
 package com.decrux.pocketr.api.entities.dtos
 
-/** [settings] holds the provider's public settings only; secrets are never returned to the browser. */
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
+
+/** [settings] never contains secrets: they are not returned to the browser. */
 data class BankProviderDto(
-    val provider: String,
+    val provider: BankProviderId,
     val configured: Boolean,
     val settings: Map<String, String> = emptyMap(),
 )

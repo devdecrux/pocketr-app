@@ -57,6 +57,10 @@ function isIncoming(item: InboxItem): boolean {
   return item.amountMinor > 0
 }
 
+function hasCategory(item: InboxItem): boolean {
+  return !props.inbox.isTransferAccount(props.inbox.draftOf(item.id).counterAccountId)
+}
+
 function isSelected(item: InboxItem): boolean {
   return props.inbox.selectedIds.includes(item.id)
 }
@@ -171,11 +175,13 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
     </template>
     <template #category-cell="{ row }">
       <AppSelect
+        v-if="hasCategory(row.original)"
         v-bind="categoryBind"
         :model-value="inbox.draftOf(row.original.id).categoryTagId"
         :aria-label="t('common.fields.category')"
         @update:model-value="inbox.setDraft(row.original.id, { categoryTagId: categoryOf($event) })"
       />
+      <span v-else class="text-muted">—</span>
     </template>
     <template #actions-cell="{ row }">
       <div class="inline-flex items-center justify-center gap-1">
@@ -232,6 +238,7 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
         @update:model-value="inbox.setDraft(item.id, { counterAccountId: $event })"
       />
       <AppSelect
+        v-if="hasCategory(item)"
         v-bind="categoryBind"
         :model-value="inbox.draftOf(item.id).categoryTagId"
         :aria-label="t('common.fields.category')"

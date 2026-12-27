@@ -4,6 +4,7 @@ import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.db.banking.BankAccount
 import com.decrux.pocketr.api.entities.db.banking.BankConnection
 import com.decrux.pocketr.api.entities.db.banking.BankProviderCredentials
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.db.ledger.Account
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.repositories.AccountRepository
@@ -143,6 +144,6 @@ class BankSyncSessionEndedIntegrationTest
         }
 
         private companion object {
-            const val PROVIDER = "ENABLE_BANKING"
+            val PROVIDER = BankProviderId.ENABLE_BANKING
         }
     }

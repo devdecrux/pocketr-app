@@ -17,7 +17,7 @@ import java.util.UUID
 @Repository
 interface BankImportedTxnRepository : JpaRepository<BankImportedTxn, UUID> {
     /**
-     * Inserts a draft unless the bank transaction is already known. Returns 1 when inserted, 0 when it is already
+     * Inserts a draft if the bank transaction is new. Returns 1 when inserted, 0 when it is already
      * a draft (`(account_id, external_ref)`) or a ledger split on the account carries that `external_ref`.
      */
     @Modifying
@@ -31,7 +31,7 @@ interface BankImportedTxnRepository : JpaRepository<BankImportedTxn, UUID> {
                 "ON CONFLICT (account_id, external_ref) DO NOTHING",
         nativeQuery = true,
     )
-    fun insertIfUnknown(
+    fun insertIfNew(
         @Param("id") id: UUID,
         @Param("accountId") accountId: UUID,
         @Param("externalRef") externalRef: String,
@@ -40,7 +40,7 @@ interface BankImportedTxnRepository : JpaRepository<BankImportedTxn, UUID> {
         @Param("description") description: String,
     ): Int
 
-    @EntityGraph(attributePaths = ["account", "account.currency"])
+    @EntityGraph(attributePaths = ["account"])
     fun findAllByAccountOwnerUserId(
         userId: Long,
         pageable: Pageable,

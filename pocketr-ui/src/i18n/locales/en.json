@@ -374,28 +374,31 @@
         "providers": {
           "ENABLE_BANKING": {
             "name": "Enable Banking",
-            "region": "Europe"
+            "region": "Europe",
+            "setup": {
+              "description": "Bank sync uses your own Enable Banking app. Register one there and enter its details here.",
+              "applicationId": "Application ID",
+              "privateKey": "Private key",
+              "privateKeyHelp": "The .pem file of your Enable Banking app (PKCS#8). It is stored for sync and never shown again.",
+              "chooseKey": "Choose key file",
+              "replaceKey": "Replace key file",
+              "keyUploaded": "Key uploaded",
+              "noKeyChosen": "No file chosen",
+              "removeKey": "Remove selected key file",
+              "keyTooLarge": "The key file is too large. Choose the .pem file of your Enable Banking app.",
+              "keyUnreadable": "The key file could not be read."
+            }
           }
         },
-        "enableBanking": {
-          "title": "Enable Banking setup",
-          "description": "Bank sync uses your own Enable Banking app. Register one there and enter its details here.",
-          "applicationId": "Application ID",
+        "providerSetup": {
+          "title": "{provider} setup",
+          "httpsRequired": "{provider} requires HTTPS. Open Pocketr over HTTPS to connect a bank.",
           "redirectUrl": "Redirect URL",
-          "redirectUrlHint": "Must match the redirect URL registered in your Enable Banking app.",
-          "privateKey": "Private key",
-          "privateKeyHelp": "The .pem file of your Enable Banking app (PKCS#8). It is stored for sync and never shown again.",
-          "chooseKey": "Choose key file",
-          "replaceKey": "Replace key file",
-          "keyUploaded": "Key uploaded",
-          "noKeyChosen": "No file chosen",
-          "removeKey": "Remove selected key file",
-          "keyTooLarge": "The key file is too large. Choose the .pem file of your Enable Banking app.",
-          "keyUnreadable": "The key file could not be read.",
+          "redirectUrlHint": "Must match the redirect URL registered in your {provider} app.",
           "remove": "Remove setup",
           "removing": "Removing...",
-          "removeConfirmTitle": "Remove the Enable Banking setup?",
-          "removeConfirmDescription": "This deletes your Enable Banking connections too. Imported and approved transactions stay."
+          "removeConfirmTitle": "Remove the {provider} setup?",
+          "removeConfirmDescription": "This deletes your {provider} connections too. Imported and approved transactions stay."
         },
         "syncRange": {
           "description": "Fetch the booked transactions of all your banks for these days, both included.",
@@ -504,15 +507,15 @@
     "banking": {
       "syncLog": {
         "title": "Sync log",
-        "subtitle": "Bank payments that Pocketr could not import.",
-        "empty": "Nothing here. Bank payments that cannot be imported appear here after a sync.",
+        "subtitle": "Bank transactions that Pocketr could not import.",
+        "empty": "Nothing here. Bank transactions that cannot be imported appear here after a sync.",
         "bankAccount": "Bank and account",
         "reason": "Reason",
         "deleteRow": "Delete {description}",
         "loggedOn": "Logged on {date}",
         "deleteTitle": "Delete this entry?",
         "deleteDescription": "“{name}” is removed from the log for good.",
-        "notImported": "{count} payment was not imported. | {count} payments were not imported.",
+        "notImported": "{count} transaction was not imported. | {count} transactions were not imported.",
         "open": "Open sync log",
         "reasons": {
           "NO_REFERENCE": "The bank sent no reference",
@@ -543,7 +546,6 @@
       "pairing": {
         "title": "Accounts from {name}",
         "description": "Choose what each bank account becomes in Pocketr. You can change this any time in Settings. Transactions already imported stay.",
-        "defaultAccountName": "Bank account",
         "modeLabel": "Pocketr account",
         "modes": {
           "new": "New account",
@@ -652,7 +654,6 @@
     "banking": {
       "load": "Failed to load bank connections.",
       "loadBanks": "Failed to load banks.",
-      "loadCountries": "Failed to load countries.",
       "loadInbox": "Failed to load the Inbox.",
       "loadSyncLog": "Failed to load the sync log.",
       "deleteSyncLogEntry": "Failed to delete the entry.",

@@ -1,22 +1,21 @@
 <script setup lang="ts">
 /**
- * Starts a bank connection: pick the provider (asked only when more than one is set up), the
- * country (the provider's own list), then one of its banks (listed by the server), and continue to the bank's own login page. The browser leaves the app for the bank, which sends the
- * user back to the `/banking/callback` route.
+ * Connects a bank: pick the provider (asked only when more than one is set up), the country, then one
+ * of its banks (listed by the server), and continue to the bank's own login page. The browser leaves
+ * the app for the bank, which sends the user back to the `/banking/callback` route.
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { listBankCountries, listBanks, startConnection } from '@/api/banking'
+import { initiateConnection, listBanks } from '@/api/banking'
 import { resolveErrorMessage } from '@/api/errors'
 import AppSelect from '@/components/fields/AppSelect.vue'
 import FormMessage from '@/components/fields/FormMessage.vue'
 import AppFormOverlay from '@/components/overlays/AppFormOverlay.vue'
 import { useCreateOverlay } from '@/components/overlays/useCreateOverlay'
-import type { Bank, BankProvider, StartBankConnectionRequest } from '@/types/banking'
+import type { Bank, BankProvider, InitiateBankConnectionRequest } from '@/types/banking'
 import { APP_ICONS } from '@/utils/appearance/appIcons'
 import { bankCountryItems } from '@/views/banking/bankCountries'
 import {
-  buildStartRequest,
   configuredProviderIds,
   resolveConnectProvider,
   useBankProviderLabels,
@@ -30,9 +29,6 @@ const { t, locale } = useI18n()
 const { providerName } = useBankProviderLabels()
 
 const selectedProvider = ref('')
-
-const countries = ref<string[]>([])
-const isLoadingCountries = ref(false)
 const country = ref('')
 const bank = ref('')
 const banks = ref<Bank[]>([])
@@ -44,36 +40,23 @@ const provider = computed(() => resolveConnectProvider(configuredIds.value, sele
 const providerItems = computed(() =>
   configuredIds.value.map((id) => ({ value: id, label: providerName(id) })),
 )
-const countryItems = computed(() => bankCountryItems(countries.value, locale.value))
+const countryItems = computed(() =>
+  provider.value ? bankCountryItems(provider.value, locale.value) : [],
+)
 const bankItems = computed(() =>
   banks.value.map((bank) => ({ value: bank.name, label: bank.name })),
 )
 
 const { isOpen, isBusy, error, open, onOpenChange, submit } =
-  useCreateOverlay<StartBankConnectionRequest>({
+  useCreateOverlay<InitiateBankConnectionRequest>({
     // The page is left for the bank's login, so there is nothing to reload afterwards.
-    create: async (request) => window.location.assign((await startConnection(request)).authUrl),
+    create: async (request) => window.location.assign(await initiateConnection(request)),
     afterCreate: () => undefined,
     errorMessage: (caught) => resolveErrorMessage(caught, t('errors.banking.connect')),
   })
 
-// The countries depend on the provider; a newer choice supersedes a slow earlier answer.
-watch([isOpen, provider], async ([opened, providerId]) => {
+watch(provider, () => {
   country.value = ''
-  countries.value = []
-  isLoadingCountries.value = false
-  if (!opened || !providerId) return
-  const isCurrent = () => isOpen.value && provider.value === providerId
-  isLoadingCountries.value = true
-  try {
-    const loaded = await listBankCountries(providerId)
-    if (isCurrent()) countries.value = loaded
-  } catch (caught: unknown) {
-    if (isCurrent())
-      loadError.value = resolveErrorMessage(caught, t('errors.banking.loadCountries'))
-  } finally {
-    if (isCurrent()) isLoadingCountries.value = false
-  }
 })
 
 // The banks depend on the provider and the country; a newer choice supersedes a slow earlier answer.
@@ -106,13 +89,8 @@ function openDialog(): void {
 }
 
 function onSubmit(): void {
-  const request = buildStartRequest(
-    configuredIds.value,
-    selectedProvider.value,
-    country.value,
-    bank.value,
-  )
-  if (request) void submit(request)
+  if (!provider.value || !country.value || !bank.value) return
+  void submit({ provider: provider.value, bankName: bank.value, bankCountry: country.value })
 }
 
 defineExpose({ open: openDialog })
@@ -156,11 +134,7 @@ defineExpose({ open: openDialog })
           :search-placeholder="t('views.banking.connect.search')"
           :empty-text="t('views.banking.connect.noResults')"
           :icon="APP_ICONS.bank"
-          :placeholder="
-            isLoadingCountries
-              ? t('common.feedback.loading')
-              : t('views.banking.connect.selectCountry')
-          "
+          :placeholder="t('views.banking.connect.selectCountry')"
         />
       </UFormField>
 

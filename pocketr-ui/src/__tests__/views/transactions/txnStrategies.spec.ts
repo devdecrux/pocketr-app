@@ -55,6 +55,7 @@ const CASES: StrategyCase[] = [
       amount: 5000,
       currency: 'EUR',
       description: 'Salary',
+      categoryTagId: 'cat-1',
     },
     required: ['deposit', 'account'],
     splits: [
@@ -132,19 +133,26 @@ describe.each(CASES)('$name strategy', ({ strategy, valid, required, splits }) =
   })
 })
 
-describe('expense strategy category', () => {
-  it('puts the category on the expense account split only', () => {
-    const request = expenseStrategy.buildRequest(ctx, {
+describe('category', () => {
+  it('goes on the split of the expense or income account only', () => {
+    const common = {
       date: '2026-02-24',
-      payFrom: 'acc-1',
       account: 'acc-2',
       amount: 1000,
       currency: 'USD',
       description: 'Groceries',
       categoryTagId: 'cat-1',
-    })
+    }
+    const requests = [
+      expenseStrategy.buildRequest(ctx, { ...common, payFrom: 'acc-1' }),
+      incomeStrategy.buildRequest(ctx, { ...common, deposit: 'acc-1' }),
+    ]
 
-    expect(request.splits[0]).toEqual({ accountId: 'acc-1', side: 'CREDIT', amountMinor: 1000 })
-    expect(request.splits[1]).toMatchObject({ accountId: 'acc-2', categoryTagId: 'cat-1' })
+    for (const { splits } of requests) {
+      expect(splits.map((split) => [split.accountId, split.categoryTagId])).toEqual([
+        ['acc-1', undefined],
+        ['acc-2', 'cat-1'],
+      ])
+    }
   })
 })

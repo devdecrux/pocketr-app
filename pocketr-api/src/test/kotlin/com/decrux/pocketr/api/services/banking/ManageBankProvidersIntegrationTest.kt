@@ -1,6 +1,7 @@
 package com.decrux.pocketr.api.services.banking
 
 import com.decrux.pocketr.api.entities.db.auth.User
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.dtos.UpdateBankProviderDto
 import com.decrux.pocketr.api.repositories.BankProviderCredentialsRepository
 import com.decrux.pocketr.api.repositories.UserRepository
@@ -42,7 +43,7 @@ class ManageBankProvidersIntegrationTest
         fun freshUserSeesEnableBankingNotConfigured() {
             val providers = manageBankProviders.list(persistUser())
 
-            val enableBanking = providers.single { it.provider == "ENABLE_BANKING" }
+            val enableBanking = providers.single { it.provider == BankProviderId.ENABLE_BANKING }
             assertFalse(enableBanking.configured)
             assertTrue(enableBanking.settings.isEmpty())
         }
@@ -53,14 +54,19 @@ class ManageBankProvidersIntegrationTest
             val user = persistUser()
             val update = mapOf("applicationId" to "app-1", "redirectUrl" to redirectUrl, "privateKeyPem" to keyPem)
 
-            manageBankProviders.update("ENABLE_BANKING", UpdateBankProviderDto(update), user)
-            manageBankProviders.update("ENABLE_BANKING", UpdateBankProviderDto(update + ("privateKeyPem" to null)), user)
+            manageBankProviders.update(BankProviderId.ENABLE_BANKING, UpdateBankProviderDto(update), user)
+            manageBankProviders.update(BankProviderId.ENABLE_BANKING, UpdateBankProviderDto(update + ("privateKeyPem" to null)), user)
 
-            val listed = manageBankProviders.list(user).single { it.provider == "ENABLE_BANKING" }
+            val listed = manageBankProviders.list(user).single { it.provider == BankProviderId.ENABLE_BANKING }
             assertTrue(listed.configured)
             assertEquals(mapOf("applicationId" to "app-1", "redirectUrl" to redirectUrl), listed.settings)
             assertFalse(jacksonObjectMapper().writeValueAsString(listed).contains("PRIVATE KEY"))
-            val storedJson = credentialsRepository.findByOwnerUserIdAndProvider(requireNotNull(user.userId), "ENABLE_BANKING")?.settings
+            val storedJson =
+                credentialsRepository
+                    .findByOwnerUserIdAndProvider(
+                        requireNotNull(user.userId),
+                        BankProviderId.ENABLE_BANKING,
+                    )?.settings
             assertTrue(requireNotNull(storedJson).contains("PRIVATE KEY"))
         }
 
@@ -69,10 +75,10 @@ class ManageBankProvidersIntegrationTest
         fun deleteRemovesSettings() {
             val user = persistUser()
             val update = mapOf("applicationId" to "app-1", "redirectUrl" to redirectUrl, "privateKeyPem" to keyPem)
-            manageBankProviders.update("ENABLE_BANKING", UpdateBankProviderDto(update), user)
+            manageBankProviders.update(BankProviderId.ENABLE_BANKING, UpdateBankProviderDto(update), user)
 
-            manageBankProviders.delete("ENABLE_BANKING", user)
+            manageBankProviders.delete(BankProviderId.ENABLE_BANKING, user)
 
-            assertFalse(manageBankProviders.list(user).single { it.provider == "ENABLE_BANKING" }.configured)
+            assertFalse(manageBankProviders.list(user).single { it.provider == BankProviderId.ENABLE_BANKING }.configured)
         }
     }

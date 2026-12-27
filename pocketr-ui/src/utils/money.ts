@@ -40,8 +40,8 @@ export function formatMoney(
 }
 
 /**
- * `formatMoney` of a signed amount with an explicit true minus or plus, like "−€42.50" or "+€2,400.00",
- * as bank imports carry their direction in the sign of the amount.
+ * `formatMoney` with an explicit minus or plus, like "−€42.50" or "+€2,400.00". For imported bank
+ * transactions: negative is money out, positive is money in.
  */
 export function formatSignedMoney(
   amountMinor: number,
@@ -53,8 +53,9 @@ export function formatSignedMoney(
 }
 
 /**
- * `formatSignedMoney` of a decimal text such as "-25.00". An amount that does not fit its currency, or
- * whose currency Pocketr does not know, is shown as it is: "-25.005 EUR".
+ * `formatSignedMoney` of a decimal text such as "-25.00". An amount with too many decimals for its
+ * currency is shown as it is: "-25.005 EUR". So is one in an unknown currency, with its code:
+ * "-3.10 XYZ". Without a currency only the amount is shown: "-3.10".
  */
 export function formatDecimalMoney(
   amount: string,

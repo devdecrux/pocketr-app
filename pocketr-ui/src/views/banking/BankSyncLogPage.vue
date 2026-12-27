@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The sync log: an audit record of the bank payments that could not be imported, with what the bank sent
- * about them. Every sync that fails on a payment adds an entry, so a payment can be listed more than once.
+ * The sync log: an audit record of the bank transactions that could not be imported, with what the bank
+ * sent about them. Every sync that fails on a transaction adds an entry, so it can be listed more than once.
  */
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'

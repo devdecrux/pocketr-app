@@ -210,13 +210,13 @@ class EnableBankingClientTest {
     }
 
     @Test
-    fun listsBanksAndStartsAuthorization() {
+    fun listsBanksAndInitiatesAuthorization() {
         reply(200, """{"aspsps":[{"name":"Revolut","country":"BG","maximum_consent_validity":15552000},{"name":"NoCountry"}]}""")
         reply(200, """{"url":"https://bank.example/auth","authorization_id":"a"}""")
 
         val banks = client.listBanks(credentials, "BG")
         val url =
-            client.startAuthorization(
+            client.initiateAuthorization(
                 credentials + ("redirectUrl" to "https://app.example/cb"),
                 "Revolut",
                 "BG",
@@ -233,32 +233,6 @@ class EnableBankingClientTest {
         assertTrue(requests[1].body.contains(""""aspsp":{"name":"Revolut","country":"BG"}"""))
         assertTrue(requests[1].body.contains(""""state":"state-1""""))
         assertTrue(requests[1].body.contains(""""redirect_url":"https://app.example/cb""""))
-    }
-
-    @Test
-    fun listsTheDistinctCountriesOfAllBanksOnceADay() {
-        reply(
-            200,
-            """{"aspsps":[{"name":"A","country":"de"},{"name":"B","country":"BG"},{"name":"C","country":"DE"},{"name":"D"}]}""",
-        )
-
-        val first = client.listCountries(credentials)
-        val second = client.listCountries(credentials)
-
-        assertEquals(listOf("BG", "DE"), first)
-        assertEquals(first, second)
-        assertEquals(1, requests.size)
-        assertEquals("/aspsps", requests.single().path)
-        assertEquals("psu_type=personal", requests.single().query)
-    }
-
-    @Test
-    fun doesNotCacheAnEmptyCountryList() {
-        reply(200, """{"aspsps":[]}""")
-        reply(200, """{"aspsps":[{"name":"A","country":"FI"}]}""")
-
-        assertEquals(emptyList<String>(), client.listCountries(credentials))
-        assertEquals(listOf("FI"), client.listCountries(credentials))
     }
 
     @Test
@@ -320,9 +294,8 @@ class EnableBankingClientTest {
         val withRedirect = credentials + ("redirectUrl" to "https://app.example/cb")
         val calls =
             listOf<() -> Unit>(
-                { client.listCountries(credentials) },
                 { client.listBanks(credentials, "BG") },
-                { client.startAuthorization(withRedirect, "Revolut", "BG", Instant.EPOCH, "state-1") },
+                { client.initiateAuthorization(withRedirect, "Revolut", "BG", Instant.EPOCH, "state-1") },
                 { client.createSession(credentials, "the-code") },
                 { client.fetchAccounts(credentials, "s-1", null) },
                 { client.deleteSession(credentials, "s-1") },

@@ -1,6 +1,7 @@
 package com.decrux.pocketr.api.services.banking
 
 import com.decrux.pocketr.api.entities.db.auth.User
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import com.decrux.pocketr.api.entities.dtos.BankProviderDto
 import com.decrux.pocketr.api.entities.dtos.UpdateBankProviderDto
 import com.decrux.pocketr.api.repositories.BankConnectionRepository
@@ -25,7 +26,7 @@ class ManageBankProvidersImpl(
     }
 
     override fun update(
-        provider: String,
+        provider: BankProviderId,
         dto: UpdateBankProviderDto,
         user: User,
     ): BankProviderDto {
@@ -37,7 +38,7 @@ class ManageBankProvidersImpl(
     }
 
     override fun delete(
-        provider: String,
+        provider: BankProviderId,
         user: User,
     ) {
         val userId = requireUserId(user)
@@ -61,6 +62,6 @@ class ManageBankProvidersImpl(
     ) = BankProviderDto(
         provider = provider.id,
         configured = settings != null,
-        settings = settings?.let(provider::publicSettings).orEmpty(),
+        settings = settings?.let(provider::settingsWithoutSecrets).orEmpty(),
     )
 }

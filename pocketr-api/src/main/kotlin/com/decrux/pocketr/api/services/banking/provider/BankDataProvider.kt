@@ -1,16 +1,17 @@
 package com.decrux.pocketr.api.services.banking.provider
 
+import com.decrux.pocketr.api.entities.db.banking.BankProviderId
 import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Seam between the banking services and an open-banking aggregator. Every call acts with the caller's own
- * provider settings (a flat string map whose keys the provider defines, e.g. an application id and a private
- * key). Failures are reported as [BankProviderException].
+ * Common interface of all bank data providers (open-banking aggregators such as Enable Banking). Every call acts with
+ * the caller's own provider settings (a flat string map whose keys the provider defines, e.g. an application id and a
+ * private key). Failures are reported as [BankProviderException].
  */
 interface BankDataProvider {
-    /** Stable identifier stored on connections and in the API, e.g. `ENABLE_BANKING`. */
-    val id: String
+    /** Stored on connections and used in the API. */
+    val id: BankProviderId
 
     /**
      * Validates [update] and returns the settings to store. A blank or omitted secret keeps the one in [stored].
@@ -22,13 +23,10 @@ interface BankDataProvider {
     ): Map<String, String>
 
     /** The settings that may be shown to the user: secrets are left out. */
-    fun publicSettings(settings: Map<String, String>): Map<String, String>
+    fun settingsWithoutSecrets(settings: Map<String, String>): Map<String, String>
 
     /** The URL the bank redirects the user back to after authorization. */
     fun redirectUrl(settings: Map<String, String>): String
-
-    /** The ISO 3166 codes (upper case) of the countries this provider has banks in, sorted. */
-    fun listCountries(settings: Map<String, String>): List<String>
 
     fun listBanks(
         settings: Map<String, String>,
@@ -36,7 +34,7 @@ interface BankDataProvider {
     ): List<ProviderBank>
 
     /** Returns the authorization URL the user must be redirected to. */
-    fun startAuthorization(
+    fun initiateAuthorization(
         settings: Map<String, String>,
         bankName: String,
         bankCountry: String,

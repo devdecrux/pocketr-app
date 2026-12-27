@@ -85,7 +85,7 @@ internal object EnableBankingMapper {
     }
 
     /**
-     * The bank's own text for the payment (unstructured remittance information), lines joined by a space.
+     * The bank's own text for the transaction (unstructured remittance information), lines joined by a space.
      * The creditor and debtor names are not used: banks fill them inconsistently, e.g. Revolut names the cardholder
      * as the debtor of a card refund.
      */
