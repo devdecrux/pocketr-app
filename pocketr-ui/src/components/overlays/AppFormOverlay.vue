@@ -161,7 +161,7 @@ const drawerUi = computed(() => ({
   </DefineBody>
 
   <DefineFooter>
-    <!-- Mobile footers stack the actions, one full-width button per row (Cancel first, then the submit action, in DOM order). -->
+    <!-- Mobile footers stack the actions, one full-width button per row (the submit action first, then Cancel). -->
     <slot name="footer" :close="close">
       <UButton
         color="neutral"
@@ -180,7 +180,7 @@ const drawerUi = computed(() => ({
         :label="submitLabel"
         :loading="loading"
         :disabled="submitDisabled"
-        :class="ACTION_BUTTON_WIDE_CLASS"
+        :class="[ACTION_BUTTON_WIDE_CLASS, 'max-lg:order-first']"
         @click="onSubmitClick"
       />
     </slot>

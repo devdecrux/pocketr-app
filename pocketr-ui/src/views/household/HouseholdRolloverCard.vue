@@ -3,20 +3,13 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormMessage from '@/components/fields/FormMessage.vue'
 import RolloverDayField from '@/components/fields/RolloverDayField.vue'
-import { CARD_BUTTON_CLASS, CARD_TITLE_CLASS, CARD_UI } from '@/styles/card'
+import { CARD_DESCRIPTION_CLASS, CARD_TITLE_CLASS, CARD_UI } from '@/styles/card'
+import { CARD_HIDDEN_LABEL_UI } from '@/styles/field'
 import { translate } from '@/i18n/translate'
 import { useHouseholdStore } from '@/stores/household'
 import { focusFirstField } from '@/utils/focus'
 import { isValidRolloverDay } from '@/utils/rollover'
 import { useCurrentHousehold } from './useCurrentHousehold'
-
-const ROLLOVER_FIELD_UI = {
-  root: 'flex flex-col lg:self-stretch',
-  label: CARD_TITLE_CLASS,
-  labelWrapper: 'justify-start',
-  hint: 'flex items-center',
-  container: 'mt-3 lg:mt-auto lg:pt-3',
-}
 
 const { t } = useI18n()
 const householdStore = useHouseholdStore()
@@ -79,38 +72,38 @@ async function saveRolloverDay(): Promise<void> {
 
 <template>
   <UCard :ui="CARD_UI">
+    <h3 :class="[CARD_TITLE_CLASS, 'hyphens-auto wrap-anywhere']">
+      {{ t('views.settings.preferences.rolloverDay') }}
+    </h3>
+    <p id="household-rollover-help" :class="CARD_DESCRIPTION_CLASS">
+      {{ t('views.householdSettings.rollover.description') }}
+    </p>
+
     <form
       ref="rolloverForm"
-      class="flex flex-1 flex-col gap-3"
+      class="grid grid-cols-1 gap-3 pt-3"
       novalidate
       @submit.prevent="saveRolloverDay"
     >
       <FormMessage v-if="rolloverError" tone="error" :message="rolloverError" />
       <FormMessage v-else-if="rolloverSuccess" tone="success" :message="rolloverSuccess" />
 
-      <div class="flex flex-1 flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
-        <RolloverDayField
-          v-model="selectedRolloverDay"
-          :label="t('views.settings.preferences.rolloverDay')"
-          :help-text="t('views.householdSettings.rollover.help')"
-          :help-label="t('views.householdSettings.rollover.helpLabel')"
-          help-id="household-rollover-help"
-          :error="rolloverFieldError"
-          :disabled="!householdStore.isOwnerOrAdmin"
-          :field-ui="ROLLOVER_FIELD_UI"
-          input-class="lg:w-28"
-        />
-
-        <UButton
-          v-if="householdStore.isOwnerOrAdmin"
-          type="submit"
-          size="xl"
-          :label="isSavingRollover ? t('common.feedback.saving') : t('common.actions.save')"
-          :loading="isSavingRollover"
-          :disabled="!hasRolloverChanged"
-          :class="[CARD_BUTTON_CLASS, 'lg:ms-auto']"
-        />
-      </div>
+      <RolloverDayField
+        v-model="selectedRolloverDay"
+        :label="t('views.settings.preferences.rolloverDay')"
+        help-id="household-rollover-help"
+        :error="rolloverFieldError"
+        :disabled="!householdStore.isOwnerOrAdmin"
+        :field-ui="CARD_HIDDEN_LABEL_UI"
+      />
+      <UButton
+        v-if="householdStore.isOwnerOrAdmin"
+        type="submit"
+        size="xl"
+        :label="isSavingRollover ? t('common.feedback.saving') : t('common.actions.save')"
+        :loading="isSavingRollover"
+        :disabled="!hasRolloverChanged"
+      />
     </form>
   </UCard>
 </template>

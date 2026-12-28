@@ -2,9 +2,9 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { resolveErrorMessage } from '@/api/errors'
-import { CARD_FIELD_UI } from '@/styles/field'
+import { CARD_HIDDEN_LABEL_UI } from '@/styles/field'
 import FormMessage from '@/components/fields/FormMessage.vue'
-import { CARD_BUTTON_CLASS, CARD_DESCRIPTION_CLASS, CARD_TITLE_CLASS, CARD_UI } from '@/styles/card'
+import { CARD_DESCRIPTION_CLASS, CARD_TITLE_CLASS, CARD_UI } from '@/styles/card'
 import { translate } from '@/i18n/translate'
 import { useHouseholdStore } from '@/stores/household'
 import { APP_ICONS } from '@/utils/appearance/appIcons'
@@ -68,43 +68,37 @@ async function handleInvite(): Promise<void> {
 
     <form
       ref="inviteForm"
-      class="mt-auto grid gap-3 pt-3"
+      class="grid grid-cols-1 gap-3 pt-3"
       novalidate
       @submit.prevent="handleInvite"
     >
       <FormMessage v-if="inviteError" tone="error" :message="inviteError" />
       <FormMessage v-else-if="inviteSuccess" tone="success" :message="inviteSuccess" />
 
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-start">
-        <UFormField
-          name="inviteEmail"
-          :label="t('common.fields.email')"
-          :error="inviteFieldError || undefined"
-          :ui="{ ...CARD_FIELD_UI, label: 'sr-only', container: 'mt-0' }"
-          class="min-w-0 flex-1"
-        >
-          <UInput
-            v-model="inviteEmail"
-            type="email"
-            autocomplete="off"
-            :icon="APP_ICONS.email"
-            :placeholder="t('views.householdSettings.invite.placeholder')"
-            class="w-full"
-          />
-        </UFormField>
-        <UButton
-          type="submit"
-          size="xl"
-          :label="
-            isInviting
-              ? t('common.feedback.sending')
-              : t('views.householdSettings.invite.sendAction')
-          "
-          :loading="isInviting"
-          :disabled="!inviteEmail.trim()"
-          :class="CARD_BUTTON_CLASS"
+      <UFormField
+        name="inviteEmail"
+        :label="t('common.fields.email')"
+        :error="inviteFieldError || undefined"
+        :ui="CARD_HIDDEN_LABEL_UI"
+      >
+        <UInput
+          v-model="inviteEmail"
+          type="email"
+          autocomplete="off"
+          :icon="APP_ICONS.email"
+          :placeholder="t('views.householdSettings.invite.placeholder')"
+          class="w-full"
         />
-      </div>
+      </UFormField>
+      <UButton
+        type="submit"
+        size="xl"
+        :label="
+          isInviting ? t('common.feedback.sending') : t('views.householdSettings.invite.sendAction')
+        "
+        :loading="isInviting"
+        :disabled="!inviteEmail.trim()"
+      />
     </form>
   </UCard>
 </template>

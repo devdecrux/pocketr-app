@@ -20,7 +20,6 @@ import { APP_ICONS } from '@/utils/appearance/appIcons'
 import { formatIsoDate } from '@/utils/dates'
 import { formatSignedMoney } from '@/utils/money'
 import InboxAccountCell from '@/views/inbox/InboxAccountCell.vue'
-import InboxCounterAccountSelect from '@/views/inbox/InboxCounterAccountSelect.vue'
 import InboxMatchNotice from '@/views/inbox/InboxMatchNotice.vue'
 import type { useImportInbox } from '@/views/inbox/useImportInbox'
 
@@ -52,11 +51,6 @@ function amountClass(item: InboxItem): string {
   return item.amountMinor < 0 ? 'text-error dark:text-error-400' : 'text-(--pocketr-success-fg)'
 }
 
-/** Money in: the bank account receives, so the picked counter-account is the source. */
-function isIncoming(item: InboxItem): boolean {
-  return item.amountMinor > 0
-}
-
 function hasCategory(item: InboxItem): boolean {
   return !props.inbox.isTransferAccount(props.inbox.draftOf(item.id).counterAccountId)
 }
@@ -69,12 +63,12 @@ function categoryOf(value: unknown): string | null {
   return value ? String(value) : null
 }
 
-// Date, Amount and Actions shrink to their content with tighter padding; Description is fixed and
-// cuts long text. From and To swap by the amount's sign: money out goes from the bank account to the
-// picked counter-account, money in the other way. So both have the picker's width, as Category has;
-// it is capped, so that a long name is cut and the table still fits a 1440px wide window.
-const FIT = 'w-px whitespace-nowrap px-2'
-const PICKER = 'w-44 max-w-44 px-2'
+// From and To need the space most: until each has a quarter of the table, Date, Amount, Category and
+// Actions get only the width of their content. The maximum widths let long descriptions and names be
+// cut, so that the table still fits a 1440px wide window.
+const FIT = 'w-px whitespace-nowrap px-1.5'
+const ACCOUNT = 'w-1/4 max-w-44 px-2'
+const CATEGORY = 'w-44 max-w-44 px-2'
 
 function cellClasses(width: string, bodyOnly = '') {
   return { th: `h-[50px] ${width}`, td: `h-[63px] ${width} ${bodyOnly}` }
@@ -87,16 +81,16 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
     id: 'description',
     accessorKey: 'description',
     header: t('common.fields.description'),
-    meta: { class: cellClasses('w-64', 'max-w-64') },
+    meta: { class: cellClasses('w-64', 'max-w-64 2xl:max-w-80') },
   },
-  { id: 'from', header: t('views.inbox.from'), meta: { class: cellClasses(PICKER) } },
-  { id: 'to', header: t('views.inbox.to'), meta: { class: cellClasses(PICKER) } },
+  { id: 'from', header: t('views.inbox.from'), meta: { class: cellClasses(ACCOUNT) } },
+  { id: 'to', header: t('views.inbox.to'), meta: { class: cellClasses(ACCOUNT) } },
   {
     id: 'amount',
     header: t('common.fields.amount'),
     meta: { align: 'end', class: cellClasses(FIT) },
   },
-  { id: 'category', header: t('common.fields.category'), meta: { class: cellClasses(PICKER) } },
+  { id: 'category', header: t('common.fields.category'), meta: { class: cellClasses(CATEGORY) } },
   {
     id: 'actions',
     header: t('common.table.actions'),
@@ -152,8 +146,8 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
     </template>
     <template #from-cell="{ row }">
       <InboxAccountCell
-        :is-picker="isIncoming(row.original)"
-        :account-name="row.original.accountName"
+        side="from"
+        :item="row.original"
         :model-value="inbox.draftOf(row.original.id).counterAccountId"
         :items="accountItemsFor(row.original)"
         @update:model-value="inbox.setDraft(row.original.id, { counterAccountId: $event })"
@@ -166,8 +160,8 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
     </template>
     <template #to-cell="{ row }">
       <InboxAccountCell
-        :is-picker="!isIncoming(row.original)"
-        :account-name="row.original.accountName"
+        side="to"
+        :item="row.original"
         :model-value="inbox.draftOf(row.original.id).counterAccountId"
         :items="accountItemsFor(row.original)"
         @update:model-value="inbox.setDraft(row.original.id, { counterAccountId: $event })"
@@ -205,12 +199,10 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
     </template>
     <template #row="{ item }">
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-medium text-highlighted">
+        <span class="line-clamp-2 text-[15px] font-medium wrap-anywhere text-highlighted">
           {{ item.description || '—' }}
         </span>
-        <span class="block truncate text-[13px] text-muted">
-          {{ formatIsoDate(item.bookingDate) }} · {{ item.accountName }}
-        </span>
+        <span class="block text-[13px] text-muted">{{ formatIsoDate(item.bookingDate) }}</span>
       </span>
       <span
         class="shrink-0 text-[15px] font-semibold whitespace-nowrap tabular-nums"
@@ -232,11 +224,19 @@ const columns = computed<AppTableColumn<InboxItem>[]>(() => [
         class="rounded-lg bg-(--pocketr-icon-bg) px-3 py-2 text-sm"
         @link="inbox.link(item)"
       />
-      <InboxCounterAccountSelect
-        :model-value="inbox.draftOf(item.id).counterAccountId"
-        :items="accountItemsFor(item)"
-        @update:model-value="inbox.setDraft(item.id, { counterAccountId: $event })"
-      />
+      <UFormField
+        v-for="side in ['from', 'to'] as const"
+        :key="side"
+        :label="t(`views.inbox.${side}`)"
+      >
+        <InboxAccountCell
+          :side="side"
+          :item="item"
+          :model-value="inbox.draftOf(item.id).counterAccountId"
+          :items="accountItemsFor(item)"
+          @update:model-value="inbox.setDraft(item.id, { counterAccountId: $event })"
+        />
+      </UFormField>
       <AppSelect
         v-if="hasCategory(item)"
         v-bind="categoryBind"

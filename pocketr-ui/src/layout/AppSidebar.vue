@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * Authenticated sidebar: brand, page navigation and profile menu. Collapsible on desktop
- * (Cmd/Ctrl+B) and a left slide-over below `lg`.
+ * Authenticated sidebar: brand, page navigation and profile menu. Collapsible to icons on desktop
+ * (Cmd/Ctrl+B or the page header's button), remembered in this browser, and a left slide-over below
+ * `lg`.
  */
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { useIsDesktop } from '@/utils/useIsDesktop'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import AppLogo from '@/layout/AppLogo.vue'
@@ -32,7 +33,7 @@ const householdSettingsPath = useHouseholdSettingsPath()
 const isDesktop = useIsDesktop()
 
 const mobileOpen = ref(false)
-const collapsed = ref(false)
+const collapsed = useLocalStorage('pocketr-sidebar-collapsed', false)
 
 /** Settings is reached from the profile menu, so the profile row (not a nav row) marks it. */
 const isSettingsRoute = computed(() => route.path === '/settings')
@@ -60,7 +61,10 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
     icon: APP_ICONS.inbox,
     to: '/inbox',
     exact: true,
-    badge: bankingStore.inboxCount > 0 ? bankingStore.inboxCount : undefined,
+    badge:
+      bankingStore.inboxCount > 0
+        ? { label: bankingStore.inboxCount, color: 'error', variant: 'solid' }
+        : undefined,
   },
   {
     label: t('views.accounts.title'),
@@ -120,8 +124,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     :ui="{
       root: 'bg-(--pocketr-bg-shell) border-default',
       content: 'max-w-72 bg-(--pocketr-bg-shell)',
-      header:
+      header: [
         'mx-3 h-[78px] shrink-0 lg:h-(--pocketr-header-height) gap-2 border-b border-default px-3',
+        collapsed && 'lg:px-0',
+      ],
       body: 'gap-0 px-3 py-3.5',
       footer: 'mx-3 border-t border-default px-0 py-3',
     }"
@@ -143,13 +149,23 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <UNavigationMenu
         :items="navigationItems"
         :collapsed="isCollapsed"
+        tooltip
         orientation="vertical"
         :aria-label="t('components.sidebar.mainNavigation')"
         class="[--ui-bg-elevated:var(--pocketr-nav-active)] [--ui-text-muted:var(--ui-text)]"
         :ui="{
           list: 'flex flex-col gap-[5px]',
-          link: 'h-[50px] gap-6 px-[17px] text-[15px] font-normal before:rounded-lg',
+          link: [
+            'h-[50px] gap-6 px-[17px] text-[15px] font-normal before:rounded-lg',
+            isCollapsed && 'justify-center px-0',
+          ],
           linkLeadingIcon: 'size-[22px]',
+          // Nuxt UI hides the label and the badge when collapsed. The link still needs its name, and
+          // the Inbox its count, on the corner of its background like a phone's app badge.
+          linkLabel: isCollapsed && 'block sr-only',
+          linkTrailing: isCollapsed && 'absolute -end-1 -top-1 inline-flex',
+          linkTrailingBadge:
+            'min-w-4 justify-center rounded-full px-1 py-0.5 font-semibold text-white',
         }"
       />
     </template>

@@ -38,7 +38,7 @@ const isError = computed(() => props.tone === 'error')
     :ui="{
       root: ['items-center gap-2.5 px-3.5 py-3', toneText[props.tone]],
       icon: 'size-4',
-      title: 'text-sm',
+      title: 'text-sm wrap-anywhere',
     }"
   />
 </template>

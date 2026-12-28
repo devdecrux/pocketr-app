@@ -348,17 +348,10 @@
     },
     "householdSettings": {
       "accounts": {
+        "description": "Du entscheidest, was du teilst.",
         "emptyMine": "Du hast keine Konten zum Teilen. Erstelle zuerst ein Konto.",
-        "privateBadge": "Privat",
         "shareAction": "{name} teilen",
-        "sharedAt": "Geteilt am {date}",
-        "sharedBy": "Geteilt von {name}",
-        "sharedDescription": "Für alle in diesem Haushalt sichtbar.",
-        "sharedEmpty": "Noch keine Konten geteilt.",
-        "sharedTitle": "Geteilte Konten",
-        "unshareAction": "Teilen von {name} beenden",
-        "yoursDescription": "Du entscheidest, was du teilst.",
-        "yoursTitle": "Deine Konten"
+        "unshareAction": "Teilen von {name} beenden"
       },
       "header": {
         "created": "Erstellt am {date}"
@@ -376,8 +369,7 @@
         "loading": "Mitglieder werden geladen..."
       },
       "rollover": {
-        "help": "Ausgabensalden und Berichte des Haushalts verwenden diesen Tag für alle Mitglieder.",
-        "helpLabel": "Über den Abrechnungszeitraum des Haushalts",
+        "description": "Ausgabensalden und Berichte des Haushalts verwenden diesen Tag für alle Mitglieder.",
         "updated": "Abrechnungstag des Haushalts aktualisiert."
       },
       "tabs": {

@@ -18,14 +18,6 @@ export function resolveConnectProvider(
   return configured.find((id) => id === selected) ?? ''
 }
 
-const DETAIL_ID_LENGTH = 8
-
-/** The short public detail of a provider row: its application id, shortened. Empty when it has none. */
-export function providerDetail(provider: BankProvider): string {
-  const id = provider.settings.applicationId ?? ''
-  return id.length > DETAIL_ID_LENGTH ? `${id.slice(0, DETAIL_ID_LENGTH)}…` : id
-}
-
 /** Display name and region of a provider, from the messages keyed by its id. */
 export function useBankProviderLabels() {
   const { t } = useI18n()

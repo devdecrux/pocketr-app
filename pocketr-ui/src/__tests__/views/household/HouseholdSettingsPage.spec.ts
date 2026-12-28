@@ -11,6 +11,7 @@ import {
   unshareAccount,
   updateHouseholdRolloverDay,
 } from '@/api/households'
+import { useAccountStore } from '@/stores/account'
 import HouseholdSettingsPage from '@/views/household/HouseholdSettingsPage.vue'
 import { alertText, typeInto } from '@/__tests__/support/dom'
 import {
@@ -63,6 +64,9 @@ async function mountPage() {
 const buttonsByText = (wrapper: VueWrapper, text: string) =>
   wrapper.findAll('button').filter((button) => button.text() === text)
 
+const shareButtons = (wrapper: VueWrapper, action: 'Share' | 'Unshare') =>
+  wrapper.findAll(`button[aria-label^="${action} "]`)
+
 const inviteForm = (wrapper: VueWrapper) => wrapper.get('form:has(input[type="email"])')
 const emailInput = (wrapper: VueWrapper) => wrapper.get<HTMLInputElement>('input[type="email"]')
 
@@ -98,24 +102,28 @@ describe('HouseholdSettingsPage', () => {
 
     const wrapper = await mountPage()
 
-    expect(wrapper.text()).not.toContain('Invite a member')
+    expect(wrapper.text()).not.toContain('Invite member')
     expect(buttonsByText(wrapper, 'Save')).toHaveLength(0)
     expect(wrapper.get('[role="spinbutton"]').attributes('disabled')).toBeDefined()
-    expect(buttonsByText(wrapper, 'Share')).toHaveLength(1)
-    expect(buttonsByText(wrapper, 'Unshare')).toHaveLength(1)
+    expect(shareButtons(wrapper, 'Share')).toHaveLength(1)
+    expect(shareButtons(wrapper, 'Unshare')).toHaveLength(1)
   })
 
   describe('sharing accounts', () => {
     it('lets the owner unshare an archived account without offering archived or foreign accounts for sharing', async () => {
+      vi.mocked(listSharedAccounts).mockResolvedValue([
+        OLD_BANK_SHARE,
+        buildShare('other-owner', { accountName: 'Other Bank' }),
+      ])
       const wrapper = await mountPage()
 
-      expect(buttonsByText(wrapper, 'Share')).toHaveLength(1)
+      expect(shareButtons(wrapper, 'Share')).toHaveLength(1)
       for (const hidden of ['Private Archive', 'Opening Equity', 'Other Bank']) {
         expect(wrapper.text()).not.toContain(hidden)
       }
 
       vi.mocked(listSharedAccounts).mockResolvedValue([])
-      await buttonsByText(wrapper, 'Unshare')[0]!.trigger('click')
+      await shareButtons(wrapper, 'Unshare')[0]!.trigger('click')
       await flushPromises()
 
       expect(unshareAccount).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD_ID, 'archived-shared')
@@ -130,6 +138,27 @@ describe('HouseholdSettingsPage', () => {
       await flushPromises()
 
       expect(shareAccount).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD_ID, { accountId: 'active' })
+    })
+
+    it('offers no sharing until it knows what is shared', async () => {
+      vi.mocked(listSharedAccounts).mockReturnValue(new Promise(() => {}))
+      const wrapper = await mountPage()
+
+      expect(useAccountStore().accounts).not.toHaveLength(0)
+      expect(shareButtons(wrapper, 'Share')).toHaveLength(0)
+    })
+
+    it('shows five accounts per page', async () => {
+      vi.mocked(listAccounts).mockResolvedValue(
+        [1, 2, 3, 4, 5, 6].map((n) => buildAccount({ id: `account-${n}`, name: `Account ${n}` })),
+      )
+      const wrapper = await mountPage()
+
+      expect(shareButtons(wrapper, 'Share')).toHaveLength(5)
+      await wrapper.get('[aria-label="Next page"]').trigger('click')
+
+      expect(shareButtons(wrapper, 'Share')).toHaveLength(1)
+      expect(wrapper.text()).toContain('Account 6')
     })
   })
 
@@ -184,8 +213,8 @@ describe('HouseholdSettingsPage', () => {
       )
       const failed = await mountPage()
       expect(alertText(failed.element)).toContain('Not a member of this household')
-      expect(failed.text()).not.toContain('Invite a member')
-      expect(failed.text()).not.toContain('Your accounts')
+      expect(failed.text()).not.toContain('Invite member')
+      expect(failed.text()).not.toContain('You choose what to share')
       failed.unmount()
 
       vi.mocked(updateHouseholdRolloverDay).mockRejectedValue(httpError('Rollover rejected'))

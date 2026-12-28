@@ -66,14 +66,16 @@ function memberInitials(member: HouseholdMember): string {
               }}
             </p>
           </div>
-          <div class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <div
+            class="flex shrink-0 flex-col items-end gap-1 sm:max-lg:flex-row sm:max-lg:items-center sm:max-lg:gap-3"
+          >
             <UBadge
               :color="ROLE_BADGE[member.role].color"
               :variant="ROLE_BADGE[member.role].variant"
               :label="t(`display.householdRoles.${member.role}`)"
               class="rounded-full px-2.5"
             />
-            <span class="flex items-center gap-1.5 text-xs text-muted sm:min-w-16">
+            <span class="flex items-center gap-1.5 text-xs text-muted sm:max-lg:min-w-16">
               <span
                 :class="['size-2 shrink-0 rounded-full', STATUS_DOT[member.status]]"
                 aria-hidden="true"
