@@ -50,13 +50,64 @@ describe('editing a transaction', () => {
       buildTxn({
         txnKind: 'INCOME',
         splits: [
+          buildSplit({ accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' }),
+          buildSplit({ accountId: 'daily', side: 'DEBIT' }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680, categoryTagId: 'c1' },
+      ],
+    ],
+    [
+      'income without a category',
+      buildTxn({
+        txnKind: 'INCOME',
+        splits: [
           buildSplit({ accountId: 'salary', side: 'CREDIT' }),
           buildSplit({ accountId: 'daily', side: 'DEBIT' }),
         ],
       }),
       [
         { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
-        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'CREDIT', amountMinor: 4680, categoryTagId: null },
+      ],
+    ],
+    [
+      'refund',
+      buildTxn({
+        splits: [
+          buildSplit({ accountId: 'daily', side: 'DEBIT', accountType: 'ASSET' }),
+          buildSplit({
+            accountId: 'living',
+            side: 'CREDIT',
+            accountType: 'EXPENSE',
+            categoryTagId: 'c1',
+          }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'DEBIT', amountMinor: 4680 },
+        { accountId: 'living', side: 'CREDIT', amountMinor: 4680, categoryTagId: 'c1' },
+      ],
+    ],
+    [
+      'income paid back',
+      buildTxn({
+        txnKind: 'INCOME',
+        splits: [
+          buildSplit({ accountId: 'daily', side: 'CREDIT', accountType: 'ASSET' }),
+          buildSplit({
+            accountId: 'salary',
+            side: 'DEBIT',
+            accountType: 'INCOME',
+            categoryTagId: 'c1',
+          }),
+        ],
+      }),
+      [
+        { accountId: 'daily', side: 'CREDIT', amountMinor: 4680 },
+        { accountId: 'salary', side: 'DEBIT', amountMinor: 4680, categoryTagId: 'c1' },
       ],
     ],
     [
@@ -90,11 +141,25 @@ describe('editing a transaction', () => {
   ]
 
   it.each(roundTrips)(
-    'rebuilds the original %s request from the stored transaction',
+    'changes nothing else when only the description of an existing %s is edited',
     (_, txn, splits) => {
-      expect(requestOf(txn)).toEqual({ ...BASE, splits })
+      const draft = useTransactionDraft(txn)
+      for (const fields of [draft.expense, draft.income, draft.transfer, draft.debtPayment]) {
+        fields.description = 'New text'
+      }
+      expect(draft.strategyResult.value.request).toEqual({
+        ...BASE,
+        description: 'New text',
+        splits,
+      })
     },
   )
+
+  it('clears the category of an expense when the user removes it', () => {
+    const draft = useTransactionDraft(buildTxn())
+    draft.expense.category = null
+    expect(draft.strategyResult.value.request?.splits[1]?.categoryTagId).toBeNull()
+  })
 
   it('takes the amount in the transaction currency, not the other account currency', () => {
     // 10.00 EUR leaves Daily account and arrives as 11.50 USD on the USD cash account.

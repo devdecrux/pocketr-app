@@ -1,4 +1,5 @@
 import type { LedgerSplit, LedgerTxn } from '@/types/ledger'
+import { isReversedTxn } from '@/utils/txnAccounts'
 import type { TxnTab } from '@/views/transactions/useTransactionDraft'
 
 /** Field values of one tab, ready to be assigned to the matching draft field set. */
@@ -18,6 +19,7 @@ export type TxnPrefill =
       deposit: string
       account: string
       amount: number
+      category: string | null
       description: string
     }
   | { tab: 'transfer'; date: string; from: string; to: string; amount: number; description: string }
@@ -43,12 +45,18 @@ interface TxnSides {
   debit: LedgerSplit
 }
 
-/** The single credit and debit split the form builds; anything else does not fit a tab. */
+/**
+ * The single credit and debit split the form builds; anything else does not fit a tab. A refund or
+ * income paid back has them swapped, so that each account lands in its usual field.
+ */
 function twoSides(txn: LedgerTxn): TxnSides | null {
   if (txn.splits.length !== 2) return null
   const credit = txn.splits.filter((split) => split.side === 'CREDIT')
   const debit = txn.splits.filter((split) => split.side === 'DEBIT')
-  return credit.length === 1 && debit.length === 1 ? { credit: credit[0]!, debit: debit[0]! } : null
+  if (credit.length !== 1 || debit.length !== 1) return null
+  return isReversedTxn(txn)
+    ? { credit: debit[0]!, debit: credit[0]! }
+    : { credit: credit[0]!, debit: debit[0]! }
 }
 
 /**
@@ -89,7 +97,13 @@ export function prefillFromTxn(txn: LedgerTxn): TxnPrefill | null {
         category: debit.categoryTagId ?? null,
       }
     case 'income':
-      return { tab, ...common, deposit: debit.accountId, account: credit.accountId }
+      return {
+        tab,
+        ...common,
+        deposit: debit.accountId,
+        account: credit.accountId,
+        category: credit.categoryTagId ?? null,
+      }
     case 'transfer':
       return { tab, ...common, from: credit.accountId, to: debit.accountId }
     default:

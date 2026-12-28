@@ -2,6 +2,7 @@
 /**
  * Form-level message shared by every form (sign in, registration, settings).
  * Errors are announced assertively (`role="alert"`); warnings, successes and notices politely (`role="status"`).
+ * Other `UAlert` props, such as `actions`, pass through.
  */
 import { computed } from 'vue'
 import { APP_ICONS } from '@/utils/appearance/appIcons'

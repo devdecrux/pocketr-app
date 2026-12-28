@@ -12,6 +12,9 @@ export const APP_ICONS = {
   categories: 'i-lucide-shapes',
   personal: 'i-lucide-user',
   household: 'i-lucide-users',
+  inbox: 'i-lucide-inbox',
+  bank: 'i-lucide-landmark',
+  key: 'i-lucide-key-round',
 
   // Fields.
   name: 'i-lucide-text-cursor-input',
@@ -25,10 +28,13 @@ export const APP_ICONS = {
   add: 'i-lucide-plus',
   edit: 'i-lucide-pencil',
   remove: 'i-lucide-trash-2',
+  upload: 'i-lucide-upload',
   close: 'i-lucide-x',
   confirm: 'i-lucide-check',
   settings: 'i-lucide-settings',
   signOut: 'i-lucide-log-out',
+  sync: 'i-lucide-refresh-cw',
+  syncLog: 'i-lucide-scroll-text',
 
   // Fields and hints.
   email: 'i-lucide-mail',

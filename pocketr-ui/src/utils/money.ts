@@ -1,3 +1,5 @@
+import type { Currency } from '@/types/ledger'
+
 /** The currency Pocketr shows large and preselects: EUR. Other currencies come after it. */
 export const PRIMARY_CURRENCY = 'EUR'
 
@@ -35,6 +37,41 @@ export function formatMoney(
   getMinorUnit: (code: string) => number,
 ): string {
   return formatMinor(amountMinor, currencyCode, getMinorUnit(currencyCode))
+}
+
+/**
+ * `formatMoney` with an explicit minus or plus, like "−€42.50" or "+€2,400.00". For imported bank
+ * transactions: negative is money out, positive is money in.
+ */
+export function formatSignedMoney(
+  amountMinor: number,
+  currencyCode: string,
+  getMinorUnit: (code: string) => number,
+): string {
+  const sign = amountMinor < 0 ? '−' : '+'
+  return `${sign}${formatMoney(Math.abs(amountMinor), currencyCode, getMinorUnit)}`
+}
+
+/**
+ * `formatSignedMoney` of a decimal text such as "-25.00". An amount with too many decimals for its
+ * currency is shown as it is: "-25.005 EUR". So is one in an unknown currency, with its code:
+ * "-3.10 XYZ". Without a currency only the amount is shown: "-3.10".
+ */
+export function formatDecimalMoney(
+  amount: string,
+  currencyCode: string | undefined,
+  currencies: Currency[],
+): string {
+  const currency = currencies.find(({ code }) => code === currencyCode)
+  if (currency) {
+    const { code, minorUnit } = currency
+    const amountMinor = parseToMinor(amount, minorUnit, true)
+    // Differs when decimals were cut or rounded, and when the text is no number.
+    if (amountMinor / 10 ** minorUnit === Number(amount)) {
+      return formatSignedMoney(amountMinor, code, () => minorUnit)
+    }
+  }
+  return currencyCode ? `${amount} ${currencyCode}` : amount
 }
 
 /**

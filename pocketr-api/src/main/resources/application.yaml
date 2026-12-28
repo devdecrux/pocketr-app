@@ -8,6 +8,7 @@ spring:
       max-file-size: 5MB
       max-request-size: 5MB
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
 
@@ -26,6 +27,12 @@ pocketr:
     refresh-interval-ms: ${POCKETR_CURRENCY_REFRESH_INTERVAL_MS:86400000}
     frankfurter:
       base-url: ${POCKETR_CURRENCY_FRANKFURTER_BASE_URL:https://api.frankfurter.dev}
+  banking:
+    enable-banking:
+      base-url: https://api.enablebanking.com
+    sync:
+      cron: ${POCKETR_BANKING_SYNC_CRON:0 0 6 * * *}
+      zone: ${POCKETR_BANKING_SYNC_ZONE:Europe/Sofia}
 
 ledger:
   accounts:

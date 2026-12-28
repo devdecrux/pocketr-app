@@ -24,6 +24,50 @@ CREATE TABLE public.app_settings (
     CONSTRAINT ck_app_settings_singleton CHECK (id = 1)
 );
 
+CREATE TABLE public.bank_account (
+    account_id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    id uuid NOT NULL,
+    provider_account_uid character varying(255) NOT NULL,
+    provider_account_key text NOT NULL
+);
+
+CREATE TABLE public.bank_connection (
+    valid_until timestamp(6) with time zone NOT NULL,
+    owner_user_id bigint NOT NULL,
+    id uuid NOT NULL,
+    bank_country character varying(2) NOT NULL,
+    bank_name character varying(255) NOT NULL,
+    provider character varying(64) NOT NULL,
+    session_id character varying(255) NOT NULL
+);
+
+CREATE TABLE public.bank_imported_txn (
+    amount_minor bigint NOT NULL,
+    booking_date date NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    description text NOT NULL,
+    external_ref character varying(255) NOT NULL
+);
+
+CREATE TABLE public.bank_provider_credentials (
+    owner_user_id bigint NOT NULL,
+    provider character varying(64) NOT NULL,
+    settings text NOT NULL
+);
+
+CREATE TABLE public.bank_txn_sync_log (
+    created_at timestamp(6) with time zone NOT NULL,
+    owner_user_id bigint NOT NULL,
+    id uuid NOT NULL,
+    bank_name character varying(255) NOT NULL,
+    -- Only what differs between the types; what every entry has is a column.
+    data jsonb NOT NULL,
+    reason character varying(64) NOT NULL,
+    type character varying(64) NOT NULL
+);
+
 CREATE TABLE public.category_tag (
     color character varying(7),
     created_at timestamp(6) with time zone NOT NULL,
@@ -83,6 +127,9 @@ CREATE TABLE public.ledger_split (
     id uuid NOT NULL,
     txn_id uuid NOT NULL,
     side character varying(255) NOT NULL,
+    -- The bank's reference on the split of the bank's account, once its draft is approved or linked. Set by the
+    -- Inbox only, never by the user. Per split, so a transfer between two connected accounts carries both references.
+    external_ref character varying(255),
     CONSTRAINT ledger_split_side_check CHECK (((side)::text = ANY ((ARRAY['DEBIT'::character varying, 'CREDIT'::character varying])::text[])))
 );
 
@@ -94,7 +141,7 @@ CREATE TABLE public.ledger_txn (
     updated_at timestamp(6) with time zone NOT NULL,
     household_id uuid,
     id uuid NOT NULL,
-    description character varying(255) NOT NULL
+    description text NOT NULL
 );
 
 CREATE TABLE public.user_roles (
@@ -141,6 +188,27 @@ ALTER TABLE ONLY public.account
 ALTER TABLE ONLY public.app_settings
     ADD CONSTRAINT app_settings_pkey PRIMARY KEY (id);
 
+ALTER TABLE ONLY public.bank_account
+    ADD CONSTRAINT bank_account_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.bank_account
+    ADD CONSTRAINT uk_bank_account_account UNIQUE (account_id);
+
+ALTER TABLE ONLY public.bank_connection
+    ADD CONSTRAINT bank_connection_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.bank_imported_txn
+    ADD CONSTRAINT bank_imported_txn_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.bank_imported_txn
+    ADD CONSTRAINT uk_bank_imported_txn_account_ref UNIQUE (account_id, external_ref);
+
+ALTER TABLE ONLY public.bank_provider_credentials
+    ADD CONSTRAINT bank_provider_credentials_pkey PRIMARY KEY (owner_user_id, provider);
+
+ALTER TABLE ONLY public.bank_txn_sync_log
+    ADD CONSTRAINT bank_txn_sync_log_pkey PRIMARY KEY (id);
+
 ALTER TABLE ONLY public.category_tag
     ADD CONSTRAINT category_tag_owner_user_id_name_key UNIQUE (owner_user_id, name);
 
@@ -185,6 +253,12 @@ CREATE UNIQUE INDEX uk_account_active_owner_type_currency_name
     ON public.account USING btree (owner_user_id, type, currency, name)
     WHERE ((status)::text = 'ACTIVE'::text);
 
+CREATE INDEX idx_bank_account_connection ON public.bank_account USING btree (connection_id);
+
+CREATE INDEX idx_bank_connection_owner ON public.bank_connection USING btree (owner_user_id);
+
+CREATE INDEX idx_bank_txn_sync_log_owner_created ON public.bank_txn_sync_log USING btree (owner_user_id, created_at);
+
 CREATE INDEX idx_ledger_txn_creator ON public.ledger_txn USING btree (created_by_user_id);
 
 CREATE INDEX idx_ledger_txn_date ON public.ledger_txn USING btree (txn_date);
@@ -202,6 +276,9 @@ CREATE INDEX idx_member_user_status ON public.household_member USING btree (user
 CREATE INDEX idx_split_account ON public.ledger_split USING btree (account_id);
 
 CREATE INDEX idx_split_txn ON public.ledger_split USING btree (txn_id);
+
+-- Unique, so a bank transaction can never be linked to two ledger splits.
+CREATE UNIQUE INDEX idx_ledger_split_account_external_ref ON public.ledger_split USING btree (account_id, external_ref) WHERE external_ref IS NOT NULL;
 
 ALTER TABLE ONLY public.ledger_split
     ADD CONSTRAINT fk_ledger_split_txn FOREIGN KEY (txn_id) REFERENCES public.ledger_txn(id);
@@ -265,3 +342,21 @@ ALTER TABLE ONLY public.household
 
 ALTER TABLE ONLY public.household_account_share
     ADD CONSTRAINT fk_household_account_share_shared_by FOREIGN KEY (shared_by) REFERENCES public.users(user_id);
+
+ALTER TABLE ONLY public.bank_connection
+    ADD CONSTRAINT fk_bank_connection_owner FOREIGN KEY (owner_user_id) REFERENCES public.users(user_id);
+
+ALTER TABLE ONLY public.bank_provider_credentials
+    ADD CONSTRAINT fk_bank_provider_credentials_owner FOREIGN KEY (owner_user_id) REFERENCES public.users(user_id);
+
+ALTER TABLE ONLY public.bank_txn_sync_log
+    ADD CONSTRAINT fk_bank_txn_sync_log_owner FOREIGN KEY (owner_user_id) REFERENCES public.users(user_id);
+
+ALTER TABLE ONLY public.bank_account
+    ADD CONSTRAINT fk_bank_account_connection FOREIGN KEY (connection_id) REFERENCES public.bank_connection(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.bank_account
+    ADD CONSTRAINT fk_bank_account_account FOREIGN KEY (account_id) REFERENCES public.account(id);
+
+ALTER TABLE ONLY public.bank_imported_txn
+    ADD CONSTRAINT fk_bank_imported_txn_account FOREIGN KEY (account_id) REFERENCES public.account(id);

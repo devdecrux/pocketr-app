@@ -8,7 +8,13 @@ import { useAccountStore } from '@/stores/account'
 import { useCurrencyStore } from '@/stores/currency'
 import { useModeStore } from '@/stores/mode'
 import type { CreateTxnRequest } from '@/types/ledger'
-import { buildAccount, CURRENCIES, freezeToday } from '@/__tests__/support/fixtures'
+import {
+  buildAccount,
+  buildSplit,
+  buildTxn,
+  CURRENCIES,
+  freezeToday,
+} from '@/__tests__/support/fixtures'
 import { mountInApp } from '@/__tests__/support/mount'
 
 function mountForm() {
@@ -20,15 +26,15 @@ function mountForm() {
   return { wrapper, onSubmit, onValid }
 }
 
-/** The account select of a form field, by the name its id ends with. */
+/** The select of a form field, by the name its id ends with. */
 function selectFor(wrapper: VueWrapper, field: string) {
   return wrapper
     .findAllComponents(AppSelect)
     .find((select) => String(select.props('id')).endsWith(`-${field}`))!
 }
 
-async function pick(wrapper: VueWrapper, field: string, accountId: string) {
-  selectFor(wrapper, field).vm.$emit('update:modelValue', accountId)
+async function pick(wrapper: VueWrapper, field: string, value: string) {
+  selectFor(wrapper, field).vm.$emit('update:modelValue', value)
   await flushPromises()
 }
 
@@ -83,16 +89,17 @@ describe('TransactionForm', () => {
   })
 
   it('builds income, transfer and debt payment requests with the right account sides', async () => {
-    const cases: [string, [string, string][], { accountId: string; side: string }[]][] = [
+    const cases: [string, [string, string][], Partial<CreateTxnRequest['splits'][number]>[]][] = [
       [
         'Income',
         [
           ['income-account', 'salary'],
           ['income-deposit', 'daily'],
+          ['income-category', 'c1'],
         ],
         [
           { accountId: 'daily', side: 'DEBIT' },
-          { accountId: 'salary', side: 'CREDIT' },
+          { accountId: 'salary', side: 'CREDIT', categoryTagId: 'c1' },
         ],
       ],
       [
@@ -178,5 +185,18 @@ describe('TransactionForm', () => {
 
     await pick(wrapper, 'transfer-to', 'savings')
     expect(wrapper.text()).not.toContain('cross-user transfer')
+  })
+
+  it('names the bank side of a refund as the account it arrives on', () => {
+    const refund = buildTxn({
+      splits: [
+        buildSplit({ accountId: 'daily', side: 'DEBIT', accountType: 'ASSET' }),
+        buildSplit({ accountId: 'living', side: 'CREDIT', accountType: 'EXPENSE' }),
+      ],
+    })
+    const text = mountInApp(() => h(TransactionForm, { id: 'txn-form', initial: refund })).text()
+
+    expect(text).toContain('Deposit to')
+    expect(text).not.toContain('Pay from')
   })
 })

@@ -3,7 +3,7 @@
  * Authenticated sidebar: brand, page navigation and profile menu. Collapsible on desktop
  * (Cmd/Ctrl+B) and a left slide-over below `lg`.
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
@@ -13,6 +13,7 @@ import AppLogo from '@/layout/AppLogo.vue'
 import AppUserMenu from '@/layout/AppUserMenu.vue'
 import { useHouseholdSettingsPath } from '@/layout/useHouseholdSettingsPath'
 import { useAuthStore } from '@/stores/auth'
+import { useBankingStore } from '@/stores/banking'
 import { useHouseholdStore } from '@/stores/household'
 import { useModeStore } from '@/stores/mode'
 import { initialsFromName } from '@/utils/initials'
@@ -26,6 +27,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 const householdStore = useHouseholdStore()
 const modeStore = useModeStore()
+const bankingStore = useBankingStore()
 const householdSettingsPath = useHouseholdSettingsPath()
 const isDesktop = useIsDesktop()
 
@@ -51,6 +53,14 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
     icon: APP_ICONS.transactions,
     to: '/transactions',
     exact: true,
+  },
+  // The badge counts the imports waiting for the user.
+  {
+    label: t('views.inbox.title'),
+    icon: APP_ICONS.inbox,
+    to: '/inbox',
+    exact: true,
+    badge: bankingStore.inboxCount > 0 ? bankingStore.inboxCount : undefined,
   },
   {
     label: t('views.accounts.title'),
@@ -81,6 +91,9 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
       ]
     : []),
 ])
+
+// Once per layout mount; Inbox actions and Sync now refresh it afterwards.
+onMounted(() => bankingStore.refresh())
 
 useEventListener('keydown', (event: KeyboardEvent) => {
   if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {

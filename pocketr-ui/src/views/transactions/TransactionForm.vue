@@ -64,6 +64,10 @@ function onSubmit(): void {
   emit('submit', request)
 }
 
+/** A refund arrives on the account an expense is paid from; income paid back leaves its deposit account. */
+const bankSideLabel = (usual: 'payFrom' | 'depositTo', reversed: 'payFrom' | 'depositTo') =>
+  t(`views.transactions.fields.${draft.isReversed ? reversed : usual}`)
+
 const fieldId = (name: string) => `${props.id}-${name}`
 
 const wideFieldClass = 'lg:col-span-2'
@@ -96,7 +100,7 @@ const wideFieldClass = 'lg:col-span-2'
               :currency-code="draft.currency.value"
             />
             <UFormField
-              :label="t('views.transactions.fields.payFrom')"
+              :label="bankSideLabel('payFrom', 'depositTo')"
               :for="fieldId('expense-pay-from')"
             >
               <AppSelect
@@ -140,7 +144,7 @@ const wideFieldClass = 'lg:col-span-2'
               :currency-code="draft.currency.value"
             />
             <UFormField
-              :label="t('views.transactions.fields.depositTo')"
+              :label="bankSideLabel('depositTo', 'payFrom')"
               :for="fieldId('income-deposit')"
             >
               <AppSelect
@@ -161,11 +165,17 @@ const wideFieldClass = 'lg:col-span-2'
                 :placeholder="t('views.transactions.formHints.selectIncomeAccount')"
               />
             </UFormField>
+            <UFormField :label="t('common.fields.category')" :for="fieldId('income-category')">
+              <AppSelect
+                :id="fieldId('income-category')"
+                v-model="income.category"
+                v-bind="categorySelect(t('views.transactions.formHints.noCategory'))"
+              />
+            </UFormField>
             <TransactionDescriptionField
               v-model="income.description"
               :id="fieldId('income-description')"
               :placeholder="t('views.transactions.formHints.incomeSource')"
-              :class="wideFieldClass"
             />
           </template>
 

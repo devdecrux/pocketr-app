@@ -54,6 +54,16 @@ describe('authGuard', () => {
     expect(validate).not.toHaveBeenCalled()
   })
 
+  it.each(['/inbox', '/banking/callback?code=abc&state=xyz'])(
+    'sends a guest on %s to sign in and keeps the full URL',
+    async (url) => {
+      startSession(false)
+      const to = router.resolve(url) as RouteLocationNormalized
+
+      await expect(authGuard(to)).resolves.toEqual({ name: 'login', query: { redirect: url } })
+    },
+  )
+
   it('restores the session first, so a signed-in user is not sent to sign in', async () => {
     const json = vi.fn().mockResolvedValue(buildUser())
     vi.mocked(api.get).mockReturnValue({ json } as never)

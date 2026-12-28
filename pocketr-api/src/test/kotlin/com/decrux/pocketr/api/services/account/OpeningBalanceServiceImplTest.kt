@@ -7,7 +7,7 @@ import com.decrux.pocketr.api.entities.db.ledger.AccountType
 import com.decrux.pocketr.api.entities.db.ledger.Currency
 import com.decrux.pocketr.api.entities.dtos.BalanceDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
-import com.decrux.pocketr.api.entities.dtos.PagedTransactionsDto
+import com.decrux.pocketr.api.entities.dtos.PagedDto
 import com.decrux.pocketr.api.entities.dtos.TransactionDto
 import com.decrux.pocketr.api.exceptions.BadRequestException
 import com.decrux.pocketr.api.exceptions.ForbiddenException
@@ -295,7 +295,7 @@ class OpeningBalanceServiceImplTest {
             filter: TransactionListFilter,
             page: Int,
             size: Int,
-        ): PagedTransactionsDto = PagedTransactionsDto(content = emptyList(), page = 0, size = 50, totalElements = 0, totalPages = 0)
+        ): PagedDto<TransactionDto> = PagedDto(content = emptyList(), page = 0, size = 50, totalElements = 0, totalPages = 0)
 
         override fun getAccountBalances(
             accountIds: List<UUID>,

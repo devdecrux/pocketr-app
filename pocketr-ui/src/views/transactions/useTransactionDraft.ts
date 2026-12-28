@@ -5,6 +5,7 @@ import { useCurrencyStore } from '@/stores/currency'
 import { useModeStore } from '@/stores/mode'
 import type { CreateTxnRequest, LedgerTxn } from '@/types/ledger'
 import { todayIso } from '@/utils/dates'
+import { isReversedTxn } from '@/utils/txnAccounts'
 import {
   debtPaymentStrategy,
   expenseStrategy,
@@ -19,6 +20,17 @@ export type TxnTab = (typeof TXN_TABS)[number]
 interface TxnStrategyResult {
   error: string | null
   request?: CreateTxnRequest
+}
+
+/** Turns the money around: every debit becomes a credit and every credit a debit. */
+function swapSides(request: CreateTxnRequest): CreateTxnRequest {
+  return {
+    ...request,
+    splits: request.splits.map((split) => ({
+      ...split,
+      side: split.side === 'DEBIT' ? 'CREDIT' : 'DEBIT',
+    })),
+  }
 }
 
 /**
@@ -47,6 +59,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
     deposit: '',
     account: '',
     amount: 0,
+    category: null as string | null,
     description: '',
   })
   const transfer = reactive({ date: todayIso(), from: '', to: '', amount: 0, description: '' })
@@ -60,6 +73,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
 
   const prefill = initial ? prefillFromTxn(initial) : null
   const isEditing = prefill !== null
+  const isReversed = initial !== undefined && isReversedTxn(initial)
   if (prefill) {
     const { tab, ...fields } = prefill
     const fieldSets = { expense, income, transfer, 'debt-payment': debtPayment }
@@ -93,7 +107,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
     return from.ownerUserId !== to.ownerUserId
   })
 
-  const strategyResult = computed<TxnStrategyResult>(() => {
+  const tabResult = computed<TxnStrategyResult>(() => {
     const ctx = { mode: modeStore.modeParam, householdId: modeStore.householdId }
 
     switch (activeTab.value) {
@@ -120,6 +134,7 @@ export function useTransactionDraft(initial?: LedgerTxn) {
           amount: income.amount,
           currency: currency.value,
           description: income.description,
+          categoryTagId: income.category,
         }
         const error = incomeStrategy.validate(fields)
         return error
@@ -159,11 +174,18 @@ export function useTransactionDraft(initial?: LedgerTxn) {
     }
   })
 
+  // The strategies build the usual direction; a refund or income paid back goes the other way.
+  const strategyResult = computed<TxnStrategyResult>(() => {
+    const { error, request } = tabResult.value
+    return { error, request: isReversed && request ? swapSides(request) : request }
+  })
+
   const isValid = computed(() => strategyResult.value.error === null)
 
   return {
     activeTab,
     isEditing,
+    isReversed,
     expense,
     income,
     transfer,

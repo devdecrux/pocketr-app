@@ -47,6 +47,8 @@ DB_PASSWORD=change-me \
 docker compose up -d --no-deps pocketr-app
 ```
 
+Connecting a bank for bank sync works only over HTTPS. Put Pocketr behind a reverse proxy with HTTPS and open it at its `https://` address. The redirect URL in the bank provider settings must be an `https://` URL too, also for `localhost`.
+
 ### 2. LXC container
 
 Pocketr can also be deployed inside an LXC container, for example on a Proxmox host. This gives you a lightweight, isolated environment while still keeping the deployment close to a traditional Linux server setup.

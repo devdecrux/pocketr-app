@@ -50,6 +50,7 @@ services:
     ports:
       # Traefik is LAN-exposed (all interfaces) so a phone on the same Wi-Fi can reach the dev app.
       - "80:80"
+      - "443:443"
     restart: unless-stopped
     # Keep privilege escalation disabled; routing model remains unchanged.
     security_opt:

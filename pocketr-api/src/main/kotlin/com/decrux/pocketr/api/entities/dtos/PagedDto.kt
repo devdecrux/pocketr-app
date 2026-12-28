@@ -1,7 +1,7 @@
 package com.decrux.pocketr.api.entities.dtos
 
-data class PagedTransactionsDto(
-    val content: List<TransactionDto>,
+data class PagedDto<T>(
+    val content: List<T>,
     val page: Int,
     val size: Int,
     val totalElements: Long,

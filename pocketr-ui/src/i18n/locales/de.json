@@ -34,7 +34,8 @@
       "uploading": "Wird hochgeladen...",
       "sending": "Wird gesendet...",
       "loading": "Wird geladen...",
-      "loggingIn": "Anmeldung läuft..."
+      "loggingIn": "Anmeldung läuft...",
+      "disconnecting": "Wird getrennt..."
     },
     "filters": {
       "button": "Filter",
@@ -256,7 +257,66 @@
         "title": "Profil"
       },
       "subtitle": "Dein Profil und deine alltäglichen Vorlieben.",
-      "title": "Einstellungen"
+      "title": "Einstellungen",
+      "banking": {
+        "title": "Banksynchronisierung",
+        "description": "Deine Banken werden jede Nacht synchronisiert.",
+        "empty": "Noch keine Bank verbunden.",
+        "connect": "Bank verbinden",
+        "sync": "Jetzt synchronisieren",
+        "syncing": "Wird synchronisiert...",
+        "reconnect": "Erneut verbinden",
+        "accounts": "Konten",
+        "disconnect": "Trennen",
+        "disconnectTitle": "{name} trennen?",
+        "disconnectDescription": "Pocketr importiert nichts mehr von dieser Bank. Bereits importierte und gebuchte Transaktionen bleiben erhalten.",
+        "expired": "Abgelaufen",
+        "validUntil": "Zugriff gültig bis {date}",
+        "expiredOn": "Der Zugriff endete am {date}. Verbinde erneut, um weiter zu importieren.",
+        "noAccounts": "Noch keine Konten im Import.",
+        "setupFirst": "Richte einen Bankanbieter ein, um eine Bank zu verbinden.",
+        "providersTitle": "Anbieter",
+        "connectionsTitle": "Verbindungen",
+        "setUp": "Einrichten",
+        "configured": "Eingerichtet",
+        "notConfigured": "Nicht eingerichtet",
+        "providers": {
+          "ENABLE_BANKING": {
+            "name": "Enable Banking",
+            "region": "Europa",
+            "setup": {
+              "description": "Die Banksynchronisierung nutzt deine eigene Enable-Banking-App. Registriere dort eine App und trage ihre Daten hier ein.",
+              "applicationId": "Anwendungs-ID",
+              "privateKey": "Privater Schlüssel",
+              "privateKeyHelp": "Die .pem-Datei deiner Enable-Banking-App (PKCS#8). Sie wird für die Synchronisierung gespeichert und nie wieder angezeigt.",
+              "chooseKey": "Schlüsseldatei wählen",
+              "replaceKey": "Schlüsseldatei ersetzen",
+              "keyUploaded": "Schlüssel hochgeladen",
+              "noKeyChosen": "Keine Datei gewählt",
+              "removeKey": "Ausgewählte Schlüsseldatei entfernen",
+              "keyTooLarge": "Die Schlüsseldatei ist zu groß. Wähle die .pem-Datei deiner Enable-Banking-App.",
+              "keyUnreadable": "Die Schlüsseldatei konnte nicht gelesen werden."
+            }
+          }
+        },
+        "providerSetup": {
+          "title": "Einrichtung von {provider}",
+          "httpsRequired": "{provider} erfordert HTTPS. Öffne Pocketr über HTTPS, um eine Bank zu verbinden.",
+          "redirectUrl": "Weiterleitungs-URL",
+          "redirectUrlHint": "Muss mit der Weiterleitungs-URL übereinstimmen, die in deiner App bei {provider} registriert ist.",
+          "remove": "Einrichtung entfernen",
+          "removing": "Wird entfernt...",
+          "removeConfirmTitle": "Einrichtung von {provider} entfernen?",
+          "removeConfirmDescription": "Dadurch werden auch deine Verbindungen über {provider} gelöscht. Importierte und übernommene Transaktionen bleiben erhalten."
+        },
+        "syncRange": {
+          "description": "Ruft die gebuchten Transaktionen aller deiner Banken für diese Tage ab, beide eingeschlossen.",
+          "from": "Von",
+          "to": "Bis",
+          "invalid": "„Bis“ darf nicht vor „Von“ liegen.",
+          "submit": "Synchronisieren"
+        }
+      }
     },
     "categories": {
       "actions": {
@@ -397,6 +457,84 @@
       },
       "subtitle": "Jede Bewegung, klar erfasst.",
       "title": "Transaktionen"
+    },
+    "inbox": {
+      "title": "Eingang",
+      "subtitle": "Banktransaktionen, die auf dich warten. Wähle für jede das Gegenkonto und übernimm sie.",
+      "empty": "Nichts offen. Neue Banktransaktionen erscheinen hier nach einer Synchronisierung.",
+      "selectAll": "Alle auswählen",
+      "selectRow": "{description} auswählen",
+      "selectedCount": "{count} ausgewählt",
+      "counterAccount": "Gegenkonto",
+      "approveSelected": "{count} übernehmen",
+      "rejectSelected": "{count} ablehnen",
+      "rejectConfirmTitle": "{count} Transaktion ablehnen? | {count} Transaktionen ablehnen?",
+      "rejectConfirmDescription": "Abgelehnte Transaktionen verschwinden aus dem Eingang. Eine spätere Synchronisierung, die ihre Tage umfasst, bringt sie zurück.",
+      "approve": "Übernehmen",
+      "reject": "Ablehnen",
+      "link": "Verknüpfen",
+      "matchNotice": "Hast du das am {date} bereits erfasst? ·",
+      "matchNoticeNamed": "Hast du „{description}“ am {date} bereits erfasst? ·",
+      "from": "Von",
+      "to": "Nach",
+      "approveRow": "{description} übernehmen",
+      "rejectRow": "{description} ablehnen"
+    },
+    "banking": {
+      "syncLog": {
+        "title": "Sync-Protokoll",
+        "subtitle": "Banktransaktionen, die Pocketr nicht importieren konnte.",
+        "empty": "Nichts vorhanden. Banktransaktionen, die nicht importiert werden können, erscheinen hier nach einer Synchronisierung.",
+        "bankAccount": "Bank und Konto",
+        "reason": "Grund",
+        "deleteRow": "{description} löschen",
+        "loggedOn": "Protokolliert am {date}",
+        "deleteTitle": "Diesen Eintrag löschen?",
+        "deleteDescription": "„{name}“ wird endgültig aus dem Protokoll gelöscht.",
+        "notImported": "{count} Transaktion wurde nicht importiert. | {count} Transaktionen wurden nicht importiert.",
+        "open": "Sync-Protokoll öffnen",
+        "reasons": {
+          "NO_REFERENCE": "Die Bank hat keine Referenz gesendet",
+          "OTHER_CURRENCY": "Nicht in der Währung des Kontos",
+          "INVALID_AMOUNT": "Zu viele Nachkommastellen für die Währung",
+          "INCOMPLETE": "Unvollständige Bankdaten"
+        }
+      },
+      "connect": {
+        "description": "Wähle deine Bank. Du meldest dich auf ihrer eigenen Website an und kommst danach hierher zurück.",
+        "provider": "Bankanbieter",
+        "selectProvider": "Anbieter auswählen",
+        "country": "Land",
+        "bank": "Bank",
+        "selectCountry": "Land auswählen",
+        "selectBank": "Bank auswählen",
+        "search": "Suchen...",
+        "noResults": "Keine Ergebnisse.",
+        "submit": "Weiter zur Bank"
+      },
+      "callback": {
+        "title": "Bankverbindung",
+        "working": "Verbindung wird abgeschlossen...",
+        "cancelled": "Die Anmeldung bei der Bank wurde abgebrochen. Es wurde nichts geändert.",
+        "invalid": "Hier liegt keine gültige Antwort der Bank vor. Prüfe in den Einstellungen, ob die Bank verbunden ist, bevor du es erneut versuchst.",
+        "backToSettings": "Zurück zu den Einstellungen"
+      },
+      "pairing": {
+        "title": "Konten von {name}",
+        "description": "Wähle, was jedes Bankkonto in Pocketr wird. Du kannst das jederzeit in den Einstellungen ändern. Bereits importierte Transaktionen bleiben erhalten.",
+        "modeLabel": "Pocketr-Konto",
+        "modes": {
+          "new": "Neues Konto",
+          "existing": "Bestehendes Konto",
+          "skip": "Nicht importieren"
+        },
+        "newName": "Name des neuen Kontos",
+        "noAccounts": "Die Bank hat keine Konten zurückgegeben. Erlaube den Zugriff in den Einstellungen deines Bankanbieters und wähle dann „Weitere Konten freigeben“ unter Konten in den Einstellungen.",
+        "shareMore": "Weitere Konten freigeben",
+        "shareMoreHint": "Fehlt ein Konto? Gib es bei der Bank frei. Wähle dort auch die Konten aus, die du schon importierst, sonst endet ihr Import.",
+        "unavailable": "Die Bank konnte dieses Konto nicht laden. Lass es unverändert oder beende den Import, falls es nicht mehr funktioniert.",
+        "noMatchingAccount": "Du hast kein freies Aktiv- oder Passivkonto in {currency}, dem du es zuordnen kannst."
+      }
     }
   },
   "validation": {
@@ -462,6 +600,27 @@
     },
     "currencies": {
       "load": "Währungen konnten nicht geladen werden."
+    },
+    "banking": {
+      "load": "Bankverbindungen konnten nicht geladen werden.",
+      "loadBanks": "Banken konnten nicht geladen werden.",
+      "loadInbox": "Der Eingang konnte nicht geladen werden.",
+      "loadSyncLog": "Das Sync-Protokoll konnte nicht geladen werden.",
+      "deleteSyncLogEntry": "Der Eintrag konnte nicht gelöscht werden.",
+      "connect": "Die Bankverbindung konnte nicht gestartet werden.",
+      "reconnect": "Die Bank konnte nicht erneut verbunden werden.",
+      "disconnect": "Die Bank konnte nicht getrennt werden.",
+      "sync": "Transaktionen konnten nicht synchronisiert werden.",
+      "syncFailedBanks": "Nicht synchronisiert: {banks}. Falls du weitere Banken hast, wurden sie synchronisiert.",
+      "callback": "Die Bankverbindung konnte nicht bestätigt werden. Prüfe in den Einstellungen, ob die Bank verbunden ist, bevor du es erneut versuchst.",
+      "pair": "Die Konten konnten nicht gespeichert werden.",
+      "approve": "Die Transaktionen konnten nicht übernommen werden.",
+      "reject": "Die Transaktionen konnten nicht abgelehnt werden.",
+      "link": "Die Transaktion konnte nicht verknüpft werden.",
+      "loadProviders": "Die Bankanbieter konnten nicht geladen werden.",
+      "saveProvider": "Die Anbieter-Einrichtung konnte nicht gespeichert werden.",
+      "removeProvider": "Die Anbieter-Einrichtung konnte nicht entfernt werden.",
+      "loadAccounts": "Die Konten der Bank konnten nicht geladen werden."
     }
   },
   "success": {

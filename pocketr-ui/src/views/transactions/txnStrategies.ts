@@ -23,6 +23,7 @@ export interface IncomeFields {
   amount: number
   currency: string
   description: string
+  categoryTagId: string | null
 }
 
 export interface TransferFields {
@@ -107,6 +108,7 @@ export const incomeStrategy: TxnTabStrategy<IncomeFields> = {
           accountId: f.account,
           side: 'CREDIT' as SplitSide,
           amountMinor: f.amount,
+          categoryTagId: f.categoryTagId,
         },
       ],
     }

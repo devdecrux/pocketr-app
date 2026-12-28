@@ -2,9 +2,12 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { authGuard } from '@/router/guards'
 
 const AccountsPage = () => import('@/views/accounts/AccountsPage.vue')
+const BankSyncLogPage = () => import('@/views/banking/BankSyncLogPage.vue')
+const BankingCallbackPage = () => import('@/views/banking/BankingCallbackPage.vue')
 const CategoriesPage = () => import('@/views/categories/CategoriesPage.vue')
 const DashboardPage = () => import('@/views/dashboard/DashboardPage.vue')
 const HouseholdSettingsPage = () => import('@/views/household/HouseholdSettingsPage.vue')
+const ImportInboxPage = () => import('@/views/inbox/ImportInboxPage.vue')
 const LoginPage = () => import('@/views/auth/LoginPage.vue')
 const NotFoundPage = () => import('@/views/not-found/NotFoundPage.vue')
 const RegistrationPage = () => import('@/views/auth/RegistrationPage.vue')
@@ -61,6 +64,26 @@ const routes: RouteRecordRaw[] = [
     name: 'categories',
     component: CategoriesPage,
     meta: { requiresAuth: true, titleKey: 'views.categories.title' },
+  },
+  {
+    path: '/inbox',
+    name: 'inbox',
+    component: ImportInboxPage,
+    meta: { requiresAuth: true, titleKey: 'views.inbox.title' },
+  },
+  {
+    // The bank sends the user back here after the login; `requiresAuth` keeps `code` and `state`
+    // through a sign-in (the guard redirects back to the full path).
+    path: '/banking/callback',
+    name: 'banking-callback',
+    component: BankingCallbackPage,
+    meta: { requiresAuth: true, titleKey: 'views.banking.callback.title' },
+  },
+  {
+    path: '/banking/sync-log',
+    name: 'banking-sync-log',
+    component: BankSyncLogPage,
+    meta: { requiresAuth: true, titleKey: 'views.banking.syncLog.title' },
   },
   {
     path: '/settings',

@@ -3,7 +3,7 @@ package com.decrux.pocketr.api.services.ledger
 import com.decrux.pocketr.api.entities.db.auth.User
 import com.decrux.pocketr.api.entities.dtos.BalanceDto
 import com.decrux.pocketr.api.entities.dtos.CreateTransactionDto
-import com.decrux.pocketr.api.entities.dtos.PagedTransactionsDto
+import com.decrux.pocketr.api.entities.dtos.PagedDto
 import com.decrux.pocketr.api.entities.dtos.TransactionDto
 import java.time.LocalDate
 import java.util.UUID
@@ -30,7 +30,7 @@ interface ManageLedger {
         filter: TransactionListFilter,
         page: Int,
         size: Int,
-    ): PagedTransactionsDto
+    ): PagedDto<TransactionDto>
 
     fun getAccountBalances(
         accountIds: List<UUID>,

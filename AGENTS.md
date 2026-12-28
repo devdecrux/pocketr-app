@@ -32,6 +32,7 @@
 - Prefer Spring Data JPA derived query methods over explicit `@Query` declarations when possible.
 - Adding new dependencies or introducing new tools/technologies requires explicit user approval first.
 - Vue/TS:
+  - Always build UI with Nuxt UI components (`@nuxt/ui`); do not use raw HTML controls or other UI libraries.
   - Components: `PascalCase.vue` (example: `DateRangePicker.vue`)
   - Composables: `useX.ts` (example: `useSessionManager.ts`)
   - Tests: `*.spec.ts` / `*Test.kt`
