@@ -4,11 +4,8 @@ export const CARD_TITLE_CLASS = 'text-base font-semibold text-highlighted'
 /** Line of text under a card title. */
 export const CARD_DESCRIPTION_CLASS = 'mt-0.5 text-sm text-muted'
 
-/** Page card that stretches its content to the card height (Household). Radius comes from the app theme. */
-export const CARD_UI = {
-  root: 'flex min-w-0 flex-col',
-  body: 'flex flex-1 flex-col p-4 sm:p-4',
-}
+/** Page card (Household). Radius comes from the app theme. */
+export const CARD_UI = { root: 'min-w-0', body: 'p-4 sm:p-4' }
 
 /**
  * Page card for the narrow desktop columns of Settings (five to a row): the cards fill the row

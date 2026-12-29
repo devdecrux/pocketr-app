@@ -300,7 +300,7 @@ async function remove(): Promise<void> {
         :label="isSaving ? t('common.feedback.saving') : t('common.actions.save')"
         :loading="isSaving"
         :disabled="!canSave || isRemoving"
-        :class="ACTION_BUTTON_WIDE_CLASS"
+        :class="[ACTION_BUTTON_WIDE_CLASS, 'max-lg:order-first']"
       />
     </template>
   </AppFormOverlay>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Server-side pagination footer: the visible range ("1–6 of 6") on the left, a page-size select and
- * previous/next buttons on the right. Pages are zero-based, as the ledger API returns them. Renders
+ * previous/next buttons on the right. Empty `pageSizeOptions` hide the select. Pages are zero-based, as the ledger API returns them. Renders
  * nothing while there are no pages.
  */
 import { computed } from 'vue'
@@ -48,16 +48,18 @@ const isLastPage = computed(() => props.pagination.page >= props.pagination.tota
       }}
     </p>
     <div class="flex items-center gap-2">
-      <span class="text-sm text-muted">{{ t('common.table.rowsPerPage') }}</span>
-      <AppSelect
-        :model-value="pagination.pageSize"
-        :items="pageSizeItems"
-        :aria-label="t('common.table.rowsPerPage')"
-        variant="toolbar"
-        size="md"
-        class="w-[68px] lg:w-auto lg:max-w-32 lg:min-w-[68px]"
-        @update:model-value="(size) => emit('update:page-size', Number(size))"
-      />
+      <template v-if="pageSizeOptions.length">
+        <span class="text-sm text-muted">{{ t('common.table.rowsPerPage') }}</span>
+        <AppSelect
+          :model-value="pagination.pageSize"
+          :items="pageSizeItems"
+          :aria-label="t('common.table.rowsPerPage')"
+          variant="toolbar"
+          size="md"
+          class="w-[68px] lg:w-auto lg:max-w-32 lg:min-w-[68px]"
+          @update:model-value="(size) => emit('update:page-size', Number(size))"
+        />
+      </template>
       <UButton
         size="xl"
         color="neutral"

@@ -276,17 +276,10 @@
     },
     "householdSettings": {
       "accounts": {
+        "description": "You choose what to share.",
         "emptyMine": "You have no accounts to share. Create accounts first.",
-        "privateBadge": "Private",
         "shareAction": "Share {name}",
-        "sharedAt": "Shared {date}",
-        "sharedBy": "Shared by {name}",
-        "sharedDescription": "Visible to everyone in this household.",
-        "sharedEmpty": "No accounts are shared yet.",
-        "sharedTitle": "Shared accounts",
-        "unshareAction": "Unshare {name}",
-        "yoursDescription": "You choose what to share.",
-        "yoursTitle": "Your accounts"
+        "unshareAction": "Unshare {name}"
       },
       "header": {
         "created": "Created {date}"
@@ -296,7 +289,7 @@
         "placeholder": "name{'@'}example.com",
         "sendAction": "Send invitation",
         "success": "Invitation sent to {email}.",
-        "title": "Invite a member"
+        "title": "Invite member"
       },
       "members": {
         "empty": "No members found.",
@@ -304,8 +297,7 @@
         "loading": "Loading members..."
       },
       "rollover": {
-        "help": "Household expense balances and reports use this rollover day for all members.",
-        "helpLabel": "About the household rollover period",
+        "description": "Household expense balances and reports use this rollover day for all members.",
         "updated": "Household expense rollover day updated."
       },
       "tabs": {

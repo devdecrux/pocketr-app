@@ -3,7 +3,7 @@
 import { useI18n } from 'vue-i18n'
 import type { BankProvider } from '@/types/banking'
 import { APP_ICONS } from '@/utils/appearance/appIcons'
-import { providerDetail, useBankProviderLabels } from '@/views/banking/bankProviders'
+import { useBankProviderLabels } from '@/views/banking/bankProviders'
 
 defineProps<{
   providers: BankProvider[]
@@ -47,8 +47,8 @@ function providerLabel(provider: BankProvider): string {
             class="rounded-full px-2.5"
           />
         </div>
-        <p v-if="providerDetail(provider)" class="mt-1 truncate text-sm text-muted">
-          {{ providerDetail(provider) }}
+        <p v-if="provider.settings.applicationId" class="mt-1 text-sm break-all text-muted">
+          {{ provider.settings.applicationId }}
         </p>
       </div>
       <UButton

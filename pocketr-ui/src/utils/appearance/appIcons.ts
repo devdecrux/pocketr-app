@@ -31,6 +31,7 @@ export const APP_ICONS = {
   upload: 'i-lucide-upload',
   close: 'i-lucide-x',
   confirm: 'i-lucide-check',
+  share: 'i-lucide-share-2',
   settings: 'i-lucide-settings',
   signOut: 'i-lucide-log-out',
   sync: 'i-lucide-refresh-cw',

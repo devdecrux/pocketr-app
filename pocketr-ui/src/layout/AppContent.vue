@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Page frame for the Nuxt UI shell: header (desktop title + context controls, mobile menu toggle,
- * brand and profile avatar), mobile context row, scrollable body and optional mobile footer.
+ * Page frame for the Nuxt UI shell: header (desktop sidebar collapse button, title + context
+ * controls, mobile menu toggle, brand and profile avatar), mobile context row, scrollable body and
+ * optional mobile footer.
  * Context controls render once, in the header on desktop or in the mobile row below `lg`.
  */
 import { computed, useSlots } from 'vue'
@@ -52,9 +53,10 @@ const userInitials = computed(() =>
         }"
       >
         <template #left>
-          <h1 v-if="isDesktop" class="truncate text-xl font-semibold text-highlighted">
-            {{ title }}
-          </h1>
+          <template v-if="isDesktop">
+            <UDashboardSidebarCollapse class="-ms-2" />
+            <h1 class="truncate text-xl font-semibold text-highlighted">{{ title }}</h1>
+          </template>
           <AppLogo v-else class="absolute left-1/2 -translate-x-1/2" />
         </template>
 

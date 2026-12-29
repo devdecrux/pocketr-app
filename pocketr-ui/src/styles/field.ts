@@ -17,9 +17,12 @@ export const SELECT_CONTENT_CLASS =
 
 /**
  * `USelect` / `USelectMenu` slots of `AppSelect` (40px, 44px below `lg`), for every variant. Icon colours and the open list
- * width come from the theme.
+ * width come from the theme. A disabled select has a grey background, so it reads as fixed.
  */
-export const FIELD_SELECT_UI = { base: FIELD_BASE_CLASS, leadingIcon: 'size-5' }
+export const FIELD_SELECT_UI = {
+  base: `${FIELD_BASE_CLASS} disabled:bg-accented`,
+  leadingIcon: 'size-5',
+}
 
 /** Same width rule for the searchable list, whose trigger width variable has another name; the theme applies it to every `USelectMenu`. */
 export const MENU_CONTENT_CLASS =
@@ -36,3 +39,6 @@ export const FIELD_TRIGGER_TEXT_CLASS = 'min-w-0 flex-1 truncate px-3 text-start
  * field spacing is for the create / edit drawers and modals, a card keeps the tighter label gap.
  */
 export const CARD_FIELD_UI = { label: 'text-sm text-highlighted', container: 'mt-1' }
+
+/** The same, for the only field of a card: its label is for screen readers. */
+export const CARD_HIDDEN_LABEL_UI = { label: 'sr-only', container: 'mt-0' }

@@ -209,24 +209,24 @@ async function leaveHousehold(): Promise<void> {
             :key="invite.id"
             class="flex min-w-0 flex-col items-center gap-2 rounded-lg border border-default p-2.5"
           >
-            <span
-              class="max-w-full truncate text-sm font-medium text-highlighted"
-              :title="invite.name"
-            >
-              {{ invite.name }}
-            </span>
-            <UBadge
-              color="warning"
-              variant="soft"
-              :label="t('display.memberStatuses.INVITED')"
-              class="rounded-full px-2.5 text-(color:--pocketr-warning-fg)"
-            />
+            <div class="flex max-w-full flex-wrap items-center justify-center gap-2">
+              <span
+                class="max-w-full truncate text-sm font-medium text-highlighted"
+                :title="invite.name"
+              >
+                {{ invite.name }}
+              </span>
+              <UBadge
+                color="warning"
+                variant="soft"
+                :label="t('display.memberStatuses.INVITED')"
+                class="rounded-full px-2.5 text-(color:--pocketr-warning-fg)"
+              />
+            </div>
             <UButton
-              size="xl"
+              size="md"
               :label="t('common.actions.accept')"
               :disabled="activeHouseholds.length > 0"
-              :class="SETTINGS_BUTTON_CLASS"
-              :ui="SETTINGS_BUTTON_UI"
               @click="handleAcceptInvite(invite.id)"
             />
           </li>

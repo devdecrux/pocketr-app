@@ -11,9 +11,8 @@ import { formatTimestampDate } from '@/utils/dates'
 import { useIsDesktop } from '@/utils/useIsDesktop'
 import HouseholdInviteCard from './HouseholdInviteCard.vue'
 import HouseholdMembersCard from './HouseholdMembersCard.vue'
-import HouseholdMyAccountsCard from './HouseholdMyAccountsCard.vue'
+import HouseholdAccountsCard from './HouseholdAccountsCard.vue'
 import HouseholdRolloverCard from './HouseholdRolloverCard.vue'
-import HouseholdSharedAccountsCard from './HouseholdSharedAccountsCard.vue'
 import { ROLE_BADGE } from './householdUi'
 import { useCurrentHousehold } from './useCurrentHousehold'
 
@@ -98,19 +97,22 @@ function onTabChange(value: string | number): void {
           @update:model-value="onTabChange"
         />
 
-        <div class="grid gap-3 lg:grid-cols-2 lg:gap-4">
+        <!--
+          Desktop: an eighth of the page each, but never too narrow for the invite button; the
+          members and accounts cards are as wide as the other two together. Each keeps its own height,
+          so a message in one card adds no space in another.
+        -->
+        <div class="grid gap-3 lg:grid-cols-[repeat(4,minmax(10.625rem,12.5%))] lg:items-start">
           <div
             v-show="isDesktop || activeTab === 'members'"
             :role="isDesktop ? undefined : 'tabpanel'"
             :aria-label="isDesktop ? undefined : t('views.householdSettings.tabs.members')"
             class="grid min-w-0 gap-3 lg:contents"
           >
-            <HouseholdRolloverCard class="lg:col-start-1 lg:row-start-1" />
-            <HouseholdMembersCard :loaded="isLoaded" class="lg:col-span-2 lg:row-start-2" />
-            <HouseholdInviteCard
-              v-if="householdStore.isOwnerOrAdmin"
-              class="lg:col-start-2 lg:row-start-1"
-            />
+            <!-- On phones the invite card comes last. -->
+            <HouseholdRolloverCard />
+            <HouseholdInviteCard v-if="householdStore.isOwnerOrAdmin" class="max-lg:order-last" />
+            <HouseholdMembersCard :loaded="isLoaded" class="lg:col-span-2" />
           </div>
 
           <div
@@ -119,12 +121,11 @@ function onTabChange(value: string | number): void {
             :aria-label="isDesktop ? undefined : t('views.accounts.title')"
             class="grid min-w-0 gap-3 lg:contents"
           >
-            <HouseholdSharedAccountsCard
+            <HouseholdAccountsCard
               :loaded="isLoaded"
               :load-error="sharesLoadError"
-              class="lg:col-start-1 lg:row-start-3"
+              class="lg:col-span-2"
             />
-            <HouseholdMyAccountsCard :loaded="isLoaded" class="lg:col-start-2 lg:row-start-3" />
           </div>
         </div>
       </template>

@@ -115,12 +115,14 @@ describe('AppSidebar', () => {
     })
   })
 
-  it('keeps every page reachable when collapsed', async () => {
+  it('stays collapsed on the next visit, with every page reachable', async () => {
     signIn()
-    const { wrapper } = await mountSidebar()
-
+    const { wrapper: firstVisit } = await mountSidebar()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true }))
     await flushPromises()
+    firstVisit.unmount()
+
+    const { wrapper } = await mountSidebar()
 
     expect(wrapper.find('nav[data-collapsed="true"]').exists()).toBe(true)
     expect(navHrefs(wrapper)).toEqual(PERSONAL_HREFS)
